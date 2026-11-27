@@ -26,7 +26,7 @@ endif()
 # MSBuild's default dynamic CRT while -D_DEBUG pulled in the static debug C++
 # library -- unresolved _malloc_dbg/_free_dbg/_calloc_dbg at link, Debug only.
 # No C++ source enters the product; this only makes the flags exist in time.
-project(winflexbison VERSION 2.5.25 LANGUAGES C CXX)
+project(winflexbison VERSION 2.5.26 LANGUAGES C CXX)
 
 # cmake 3.31+ - enable `install` destination paths normalization.
 if(POLICY CMP0177)

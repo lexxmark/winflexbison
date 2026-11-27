@@ -53,7 +53,7 @@ The release page includes the full Changelog but you may also see the [changelog
 ## Build requirements
 
 * Visual Studio 2017 or newer
-* CMake
+* CMake 3.16 or newer
 
 
 ## Testing
@@ -71,7 +71,7 @@ shell. Latest status:
 | | |
 |---|---|
 | groups | 776 |
-| passing | 694 |
+| passing | 703 |
 | expected failures (xfail) | 12, each with a documented cause |
 | skipped | 61 (Java/D tiers, and cases needing filenames NTFS forbids) |
 | unexpected failures | none |
