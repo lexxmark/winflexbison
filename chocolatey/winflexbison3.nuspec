@@ -3,14 +3,14 @@
   <metadata>
     <id>winflexbison3</id>
     <title>WinFlexBison (bison 3.8.2, flex 2.6.4)</title>
-    <version>2.5.25.20220111</version>
+    <version>2.5.26.20261127</version>
     <authors>Alex Zhondin (in addition to original authors of flex and bison)</authors>
     <owners>lexxmark</owners>
     <summary>WinFlexBison is a port Flex/Bison tools to the Windows platform</summary>
     <description>flex - The Fast Lexical Analyzer ( https://github.com/westes/flex ) and GNU Bison - parser generator ( https://www.gnu.org/software/bison )</description>
     <projectUrl>https://github.com/lexxmark/winflexbison</projectUrl>
     <tags>flex bison</tags>
-    <license type="expression">GPL-3.0-or-later</license>
+    <licenseUrl>https://github.com/lexxmark/winflexbison/blob/master/COPYING</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
   </metadata>
   <files>
