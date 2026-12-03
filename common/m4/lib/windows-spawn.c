@@ -40,6 +40,43 @@
 
 #include "findprog.h"
 
+/* winflexbison: init_inheritable_handles() below probes every fd up to
+   _getmaxstdio() (512), but the CRT only has slots for the fds it has
+   allocated (64 at first). On a higher fd, _get_osfhandle() is an "invalid
+   parameter": a Release build is killed (0xC0000409) and a Debug build shows
+   an assert dialog and waits. Upstream avoids this with gnulib's msvc-nothrow
+   module, which the port does not build, and which would not help Debug
+   anyway: the Debug CRT asserts before any handler runs. So probe through
+   a wrapper that turns both off for the length of the call. Without it,
+   "win_bison --html" crashed whenever xsltproc was on PATH.  */
+#if defined _MSC_VER && !GNULIB_MSVC_NOTHROW
+# include <crtdbg.h>
+
+static void __cdecl
+ignore_invalid_parameter (const wchar_t *expression, const wchar_t *function,
+                          const wchar_t *file, unsigned int line,
+                          uintptr_t reserved)
+{
+  (void) expression; (void) function; (void) file; (void) line;
+  (void) reserved;
+}
+
+static intptr_t
+probe_osfhandle (int fd)
+{
+  _invalid_parameter_handler old_handler =
+    _set_thread_local_invalid_parameter_handler (ignore_invalid_parameter);
+  int old_report_mode = _CrtSetReportMode (_CRT_ASSERT, 0);
+  intptr_t result = _get_osfhandle (fd);
+  _CrtSetReportMode (_CRT_ASSERT, old_report_mode);
+  _set_thread_local_invalid_parameter_handler (old_handler);
+  (void) old_report_mode; /* _CrtSetReportMode is a no-op in Release.  */
+  return result;
+}
+#else
+# define probe_osfhandle _get_osfhandle
+#endif
+
 /* Don't assume that UNICODE is not defined.  */
 #undef STARTUPINFO
 #define STARTUPINFO STARTUPINFOA
@@ -321,7 +358,7 @@ init_inheritable_handles (struct inheritable_handles *inh_handles,
         unsigned int fd = fdmax - 1;
         /* _get_osfhandle
            <https://docs.microsoft.com/en-us/cpp/c-runtime-library/reference/get-osfhandle>  */
-        HANDLE handle = (HANDLE) _get_osfhandle (fd);
+        HANDLE handle = (HANDLE) probe_osfhandle (fd);
         if (handle != INVALID_HANDLE_VALUE)
           {
             DWORD hflags;
@@ -366,7 +403,7 @@ init_inheritable_handles (struct inheritable_handles *inh_handles,
         handles_array[fd] = INVALID_HANDLE_VALUE;
         /* _get_osfhandle
            <https://docs.microsoft.com/en-us/cpp/c-runtime-library/reference/get-osfhandle>  */
-        HANDLE handle = (HANDLE) _get_osfhandle (fd);
+        HANDLE handle = (HANDLE) probe_osfhandle (fd);
         if (handle != INVALID_HANDLE_VALUE)
           {
             DWORD hflags;

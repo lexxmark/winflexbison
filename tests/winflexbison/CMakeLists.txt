@@ -122,9 +122,23 @@ set_tests_properties(winflexbison.update_keeps_line_endings PROPERTIES
 #   CVE-2026-56390 -- %output/%header cannot write outside the output dir.
 #   CVE-2026-56389 -- %define tool.xsltproc cannot steer the --html tool.
 # Both failed before the fix (the traversal wrote ../pwned_*, the tool ran).
+#
+# The --html step runs a fake xsltproc (put first on PATH by the script), so the
+# spawn always really happens. That once crashed win_bison (Release) or hung it
+# on an assert dialog (Debug) -- only on machines that had a real xsltproc.
+add_executable(fake_xsltproc fake_xsltproc.c)
+# Its own folder: that folder goes on PATH, so nothing else may be in it. The
+# _DEBUG/_RELEASE ones must be set too, or the shared tests/bin that
+# tests/CMakeLists.txt sets for those configs wins.
+set_target_properties(fake_xsltproc PROPERTIES OUTPUT_NAME xsltproc)
+foreach(_cfg "" _DEBUG _RELEASE)
+    set_target_properties(fake_xsltproc PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY${_cfg} "${CMAKE_CURRENT_BINARY_DIR}/fake_xsltproc$<0:>")
+endforeach()
 add_test(NAME winflexbison.grammar_security
     COMMAND ${CMAKE_COMMAND}
         -DTEST_EXE=$<TARGET_FILE:win_bison>
+        -DFAKE_XSLTPROC_DIR=$<TARGET_FILE_DIR:fake_xsltproc>
         "-DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/grammar_security"
         "-DUNSAFE_FIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/cases/unsafe_output.y"
         "-DXSLT_FIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/cases/html_tool.y"

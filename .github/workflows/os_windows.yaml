@@ -5,6 +5,9 @@ on: [push, pull_request]
 jobs:
   Windows:
     runs-on: windows-latest
+    # A normal run takes ~2 min. Without a cap, a hung test (e.g. a Debug CRT
+    # assert dialog nobody can click) would hold the job for GitHub's 6 hours.
+    timeout-minutes: 20
 
     strategy:
       matrix:
