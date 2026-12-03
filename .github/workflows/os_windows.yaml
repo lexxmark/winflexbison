@@ -1,4 +1,5 @@
-name: Windows Build with open source compilers
+# This name is the label on the README's badge, so keep it short.
+name: clang-cl
 
 on: [push, pull_request]
 

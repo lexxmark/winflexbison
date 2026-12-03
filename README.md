@@ -1,4 +1,7 @@
-master: [![master build status](https://ci.appveyor.com/api/projects/status/58lcjnr0mb9uc8c8/branch/master?svg=true)](https://ci.appveyor.com/project/lexxmark/winflexbison/branch/master) &nbsp; dev: [![dev build status](https://ci.appveyor.com/api/projects/status/58lcjnr0mb9uc8c8/branch/dev?svg=true)](https://ci.appveyor.com/project/lexxmark/winflexbison/branch/dev) &nbsp; clang-cl (dev): [![clang-cl build status](https://github.com/lexxmark/winflexbison/actions/workflows/os_windows.yaml/badge.svg?branch=dev)](https://github.com/lexxmark/winflexbison/actions/workflows/os_windows.yaml?query=branch%3Adev)
+master: [![master build status](https://ci.appveyor.com/api/projects/status/58lcjnr0mb9uc8c8/branch/master?svg=true)](https://ci.appveyor.com/project/lexxmark/winflexbison/branch/master)\
+dev: [![dev build status](https://ci.appveyor.com/api/projects/status/58lcjnr0mb9uc8c8/branch/dev?svg=true)](https://ci.appveyor.com/project/lexxmark/winflexbison/branch/dev)\
+master: [![master clang-cl build status](https://github.com/lexxmark/winflexbison/actions/workflows/os_windows.yaml/badge.svg?branch=master)](https://github.com/lexxmark/winflexbison/actions/workflows/os_windows.yaml?query=branch%3Amaster)\
+dev: [![dev clang-cl build status](https://github.com/lexxmark/winflexbison/actions/workflows/os_windows.yaml/badge.svg?branch=dev)](https://github.com/lexxmark/winflexbison/actions/workflows/os_windows.yaml?query=branch%3Adev)
 
 # WinFlexBison - Flex and Bison for Windows
 
