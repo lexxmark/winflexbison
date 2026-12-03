@@ -1,4 +1,4 @@
-master: [![master build status](https://ci.appveyor.com/api/projects/status/58lcjnr0mb9uc8c8/branch/master?svg=true)](https://ci.appveyor.com/project/lexxmark/winflexbison/branch/master) &nbsp; dev: [![dev build status](https://ci.appveyor.com/api/projects/status/58lcjnr0mb9uc8c8/branch/dev?svg=true)](https://ci.appveyor.com/project/lexxmark/winflexbison/branch/dev)
+master: [![master build status](https://ci.appveyor.com/api/projects/status/58lcjnr0mb9uc8c8/branch/master?svg=true)](https://ci.appveyor.com/project/lexxmark/winflexbison/branch/master) &nbsp; dev: [![dev build status](https://ci.appveyor.com/api/projects/status/58lcjnr0mb9uc8c8/branch/dev?svg=true)](https://ci.appveyor.com/project/lexxmark/winflexbison/branch/dev) &nbsp; clang-cl (dev): [![clang-cl build status](https://github.com/lexxmark/winflexbison/actions/workflows/os_windows.yaml/badge.svg?branch=dev)](https://github.com/lexxmark/winflexbison/actions/workflows/os_windows.yaml?query=branch%3Adev)
 
 # WinFlexBison - Flex and Bison for Windows
 
@@ -58,10 +58,11 @@ The release page includes the full Changelog but you may also see the [changelog
 
 ## Testing
 
-The build badges above cover the 8 build jobs: VS2022 and VS2019, each x64 and
+The AppVeyor badges above cover the 8 build jobs: VS2022 and VS2019, each x64 and
 Win32, Release and Debug. Every one of them runs the Windows CTest gate — the
 adapted flex suite, the bison compile-run and golden-diff tests, and our own
-port-specific tests. `runtests.bat` runs the same gate locally and needs nothing
+port-specific tests. The clang-cl badge is a GitHub Actions job that builds with
+clang-cl (x64, Release and Debug) and runs the same gate. `runtests.bat` runs the same gate locally and needs nothing
 beyond Visual Studio and CMake.
 
 On top of that, a **separate, non-gating CI job** runs the full **GNU Bison
