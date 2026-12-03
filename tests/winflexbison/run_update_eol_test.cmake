@@ -96,6 +96,16 @@ if(NOT hex MATCHES "0d0a")
         "\"* text=auto\" must not be allowed to normalize it.")
 endif()
 
+# LF grammar: likewise must really be LF on disk, or the LF check below fails
+# for the checkout's sake, not bison's (a core.autocrlf=true checkout converts it
+# unless .gitattributes pins it -- that is how GitHub's Windows runners caught it).
+file(READ "${FIXTURE_LF}" hex HEX)
+if(hex MATCHES "0d")
+    message(FATAL_ERROR
+        "${FIXTURE_LF} has CR bytes, so it is not an LF grammar on disk. Check "
+        "tests/bison/.gitattributes -- it must pin this file to eol=lf.")
+endif()
+
 run_update("${FIXTURE_CRLF}" "crlf" crlf_copy)
 count_eol("${crlf_copy}" cr lf crlf)
 if(NOT (cr EQUAL lf AND lf EQUAL crlf))

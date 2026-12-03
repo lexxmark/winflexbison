@@ -3,3 +3,6 @@
 # the reference bison produced.
 generate.sh text eol=lf
 golden/*    text eol=lf
+# The LF half of winflexbison.update_keeps_line_endings: it must be LF on disk
+# even in a core.autocrlf=true checkout (GitHub's Windows runners, most dev boxes).
+cases/update_deprecated.y text eol=lf
