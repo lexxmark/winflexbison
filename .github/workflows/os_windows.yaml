@@ -16,11 +16,20 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v6
 
-    - name: "Clang-cl: Define compiler version"
+    # Use the clang-cl that comes with Visual Studio, not a separately installed
+    # LLVM. The MSVC C++ headers refuse a clang older than they expect (STL1000),
+    # and a runner image update can raise that bar at any time: in Nov 2026 it
+    # went to Clang 22 while this job pinned LLVM 21, and the job broke. VS's own
+    # clang-cl is always the version its headers were made for.
+    - name: "Clang-cl: Find Visual Studio's clang-cl"
       if: matrix.compiler == 'clang-cl'
       run: |
-        $env:COMPILER_VERSION = "21"
-        Add-Content -Path $env:GITHUB_ENV -Value "COMPILER_VERSION=$env:COMPILER_VERSION"
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $clangcl = & $vswhere -latest -products * -find "VC\Tools\Llvm\x64\bin\clang-cl.exe" | Select-Object -First 1
+        if (-not $clangcl) { throw "Visual Studio's clang-cl not found (component VC.Llvm.Clang)" }
+        $ver = (& $clangcl --version | Select-Object -First 1) -replace '^.*version (\d+).*$', '$1'
+        Add-Content -Path $env:GITHUB_ENV -Value "COMPILER_PATH=$clangcl"
+        Add-Content -Path $env:GITHUB_ENV -Value "COMPILER_VERSION=$ver"
 
     - name: "Define package name"
       run: |
@@ -28,20 +37,14 @@ jobs:
         $env:PACKAGE_VERSION = "$env:VERSION-${{ matrix.compiler }}-$env:COMPILER_VERSION-x64-${{ matrix.build_type }}"
         Add-Content -Path $env:GITHUB_ENV -Value "PACKAGE_VERSION=$env:PACKAGE_VERSION"
 
-    - name: "Clang-cl: Set up LLVM"
-      if: matrix.compiler == 'clang-cl'
-      uses: KyleMayes/install-llvm-action@98e68e10c96dffcb7bfed8b2144541a66b49aa02 # v2.0.8
-      with:
-        version: ${{ env.COMPILER_VERSION }}
-
     - name: Install Ninja
       run: choco install ninja
-    
+
     - name: Output environment information
       run: |
         cmake --version
         ninja --version
-        ${{ matrix.compiler }} --version
+        & "$env:COMPILER_PATH" --version
 
     - name: "Configure CMake"
       if: matrix.compiler == 'clang-cl'
@@ -50,10 +53,15 @@ jobs:
       # driver next to clang-cl's MSVC one. CMake rejects that mix, so configure
       # failed on every run.
       run: |
-        cmake -S . -B build -G "Ninja" -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCPACK_PACKAGE_VERSION="$env:PACKAGE_VERSION" -DUSE_STATIC_RUNTIME=ON
+        cmake -S . -B build -G "Ninja" -DCMAKE_C_COMPILER="$env:COMPILER_PATH" -DCMAKE_CXX_COMPILER="$env:COMPILER_PATH" -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCPACK_PACKAGE_VERSION="$env:PACKAGE_VERSION" -DUSE_STATIC_RUNTIME=ON
 
     - name: Build with CMake
       run: cmake --build build --config "${{ matrix.build_type }}"
+
+    # The build above compiles the test programs; run them too, so tools built
+    # with clang-cl are actually exercised (same gate as each AppVeyor cell).
+    - name: Run tests
+      run: ctest --test-dir build -C "${{ matrix.build_type }}" --output-on-failure --no-tests=error
 
     - name: Create package
       run: cmake --build build --target package
