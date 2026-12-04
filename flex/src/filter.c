@@ -38,8 +38,8 @@ struct filter *output_chain = NULL;
  * reading the previous one's output from a temp file, in place of the
  * fork/pipe chain upstream uses. */
 
-/* Create a temporary file with a unique name (pid_tempname, honoring
-   FLEX_TMP_DIR/TEMP) for the given prefix.  It is opened delete-on-close via the
+/* Create a temporary file with a unique name (pid_tempname, in the TMP
+   folder) for the given prefix.  It is opened delete-on-close via the
    MSVC "D" mode flag, so the CRT removes it automatically when the last handle
    is closed — no name tracking or explicit unlink is needed, and cleanup also
    happens on abnormal exit.  Used only as a FILE* buffer between filters, so the

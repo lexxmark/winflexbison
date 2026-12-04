@@ -85,7 +85,7 @@ endif()
 
 # ---------------------------------------------------------------------------
 # The c99 back end (%option emit="c99", flex 2.7): upstream's *_c99 tests,
-# copied unchanged from upstream/flex-2.7.16/tests. Same recipe as above. A
+# copied unchanged from upstream/flex (v2.7.16) tests/. Same recipe as above. A
 # test with no <name>.txt takes the one without the _c99 suffix, as upstream's
 # testwrapper.sh does (mem_c99 -> mem.txt).
 set(FLEX_C99_TESTS
