@@ -84,6 +84,70 @@ if(MSVC)
 endif()
 
 # ---------------------------------------------------------------------------
+# The c99 back end (%option emit="c99", flex 2.7): upstream's *_c99 tests,
+# copied unchanged from upstream/flex-2.7.16/tests. Same recipe as above. A
+# test with no <name>.txt takes the one without the _c99 suffix, as upstream's
+# testwrapper.sh does (mem_c99 -> mem.txt).
+set(FLEX_C99_TESTS
+    alloc_extra_c99
+    batch_nul_c99
+    input_yyless_c99
+    long_call_c99
+    mem_c99
+    prefix_c99
+    scan_length_c99
+    start_stack_underflow_c99
+    string_c99
+    yyextra_c99
+    yyinput_buffer_c99
+    yytext_input_c99)
+
+foreach(name ${FLEX_C99_TESTS})
+    set(src "${FLEX_CASES_DIR}/${name}.l")
+    set(gen "${CMAKE_CURRENT_BINARY_DIR}/${name}.c")
+
+    add_custom_command(
+        OUTPUT  "${gen}"
+        COMMAND $<TARGET_FILE:win_flex> --wincompat -o "${gen}" "${src}"
+        DEPENDS win_flex "${src}"
+        COMMENT "flex: generating ${name}.c (c99)"
+        VERBATIM)
+
+    add_executable(flextest_${name} "${gen}")
+    target_include_directories(flextest_${name} PRIVATE "${CMAKE_SOURCE_DIR}/flex/src")
+
+    set(input "${FLEX_CASES_DIR}/${name}.txt")
+    if(NOT EXISTS "${input}")
+        string(REGEX REPLACE "_c99$" "" base "${name}")
+        set(input "${FLEX_CASES_DIR}/${base}.txt")
+    endif()
+    if(NOT EXISTS "${input}")
+        set(input "")
+    endif()
+
+    add_test(NAME flex.${name}
+        COMMAND ${CMAKE_COMMAND}
+            -DTEST_EXE=$<TARGET_FILE:flextest_${name}>
+            "-DINPUT=${input}"
+            -P "${FLEX_RUNNER}")
+    set_tests_properties(flex.${name} PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "flex;c99")
+endforeach()
+
+# scan_length_c99 includes upstream's scan_length.h, which wants <unistd.h>
+# (see shim_unistd/unistd.h). mem_c99 prints pointers as (long), like
+# mem_nr/mem_r above (C4311).
+target_include_directories(flextest_scan_length_c99 PRIVATE
+    "${FLEX_CASES_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/shim_unistd")
+if(MSVC)
+    target_compile_options(flextest_mem_c99 PRIVATE /wd4311)
+    if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
+        target_compile_options(flextest_mem_c99 PRIVATE -Wno-void-pointer-to-int-cast)
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
 # Phase 2: multi-file C exit-code tests. Each combines one or more generated
 # scanners (whose .l carries %option header="<stem>.h", so win_flex emits both
 # <stem>.c and <stem>.h) with a hand-written *_main.c. Scanners are generated

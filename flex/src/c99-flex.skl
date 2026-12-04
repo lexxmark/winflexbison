@@ -243,7 +243,17 @@ extern int fileno(FILE *);
 #include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
+m4_dnl winflexbison: --wincompat takes <io.h> and the _-prefixed names.
+m4_ifdef( [[M4_YY_WIN_COMPAT]],
+[[
+/*windows compatibility case*/
+#include <io.h>
+#define isatty _isatty
+#define fileno _fileno
+]],
+[[
 #include <unistd.h>	/* required for isatty() */
+]])
 
 #if defined(__GNUC__) && __GNUC__ >= 3
 #define yynoreturn __attribute__((__noreturn__))
@@ -277,7 +287,15 @@ const int YY_READ_BUF_SIZE = 8192;
  * OS-level reads, but efficiency gains as the buffer size
  * increases fall off after that
  */
-const int YY_BUF_SIZE =  m4_ifdef([[M4_MODE_YY_BUFSIZE]], [[M4_MODE_YY_BUFSIZE]], [[2 * YY_READ_BUF_SIZE]]);
+m4_dnl winflexbison: "2 * YY_READ_BUF_SIZE" is not a constant expression in C,
+m4_dnl and MSVC rejects it (C2099); spell the value out.
+m4_ifdef([[M4_MODE_YY_BUFSIZE]], [[const int YY_BUF_SIZE = M4_MODE_YY_BUFSIZE;]], [[
+#if defined(BUFSIZ) && BUFSIZ >= 8192
+const int YY_BUF_SIZE = 2 * BUFSIZ;
+#else
+const int YY_BUF_SIZE = 2 * 8192;
+#endif
+]])
 
 /* Returned upon end-of-file. */
 const int YY_NULL = 0;
@@ -1085,7 +1103,8 @@ m4_ifdef( [[M4_MODE_NO_CPP_USE_READ]], [[
 		if ( c == EOF && ferror( yyscanner->yyin_r ) ) {
 			yypanic( "input in flex scanner failed", yyscanner);
 		}
-		result = n;
+m4_dnl winflexbison: n <= max_size, an int; without the cast MSVC x64 warns C4267.
+		result = (int) n;
 	} else {
 		errno=0;
 		while ( (result = (int) fread(buf, 1, (size_t) max_size, yyscanner->yyin_r)) == 0 && ferror(yyscanner->yyin_r)) {
@@ -1113,7 +1132,8 @@ static int yy_get_next_buffer (yyscan_t yyscanner)
 {
 	char *dest = yyscanner->yy_buffer_stack[yyscanner->yy_buffer_stack_top]->yy_ch_buf;
 	char *source = yyscanner->yytext_ptr;
-	int number_to_move, i;
+m4_dnl winflexbison: i is never used (MSVC C4101).
+	int number_to_move;
 	int ret_val;
 
 	if ( yyscanner->yy_c_buf_p > &yyscanner->yy_buffer_stack[yyscanner->yy_buffer_stack_top]->yy_ch_buf[yyscanner->yy_n_chars + 1] ) {
@@ -1324,7 +1344,8 @@ m4_ifdef([[M4_MODE_YYLINENO]], [[
 	return c;
 }
 
-/* ENDS special functions
+m4_dnl winflexbison: the comment below was not closed (clang -Wcomment).
+/* ENDS special functions */
 
 /* Macros after this point can all be overridden by user definitions in
  * section 1.
