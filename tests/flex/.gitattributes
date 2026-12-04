@@ -1,0 +1,5 @@
+# Run by sh under MSYS2 (or any Linux): keep them LF whatever autocrlf says.
+*.sh                text eol=lf
+scripts/*           text eol=lf
+cases/testmaker.*   text eol=lf
+cases/*.rules       text eol=lf
