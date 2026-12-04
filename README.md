@@ -93,7 +93,10 @@ it and what each xfail means.
 
 ## HowTo
 
-You may use win_flex and win_bison directly on the command line or [use them via CustomBuildRules in VisualStudio](custom_build_rules/README.md).
+You may use `win_flex` and `win_bison`:
+- directly on the command line
+- [via CustomBuildRules in VisualStudio](custom_build_rules/README.md).
+- via [CMake Tools](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cmake-tools) in [vscode-like editors](vscode/README.md).
 
 
 ## Example flex/bison files
