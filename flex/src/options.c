@@ -207,6 +207,8 @@ optspec_t flexopts[] = {
         ,                       /* Tables integrity check */
 	{"--nounistd", OPT_NO_UNISTD_H, 0}
 	,			/* Do not include unistd.h */
+	{"--wincompat", OPT_WIN_COMPAT, 0}
+	,			/* winflexbison: windows compatibility */
 	{"-v", OPT_VERBOSE, 0}
 	,
 	{"--verbose", OPT_VERBOSE, 0}

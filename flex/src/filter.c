@@ -24,6 +24,7 @@
 /*  PURPOSE. */
 
 #include "flexdef.h"
+#include "pid_tempname.h" /* winflexbison */
 static const char * check_4_gnu_m4 =
     "m4_dnl ifdef(`__gnu__', ,"
     "`errprint(Flex requires GNU M4. Set the PATH or set the M4 environment variable to its path name.)"
@@ -33,6 +34,33 @@ static const char * check_4_gnu_m4 =
 /** global chain. */
 struct filter *output_chain = NULL;
 
+/* winflexbison: the filters run one after another in this process, each
+ * reading the previous one's output from a temp file, in place of the
+ * fork/pipe chain upstream uses. */
+
+/* Create a temporary file with a unique name (pid_tempname, honoring
+   FLEX_TMP_DIR/TEMP) for the given prefix.  It is opened delete-on-close via the
+   MSVC "D" mode flag, so the CRT removes it automatically when the last handle
+   is closed — no name tracking or explicit unlink is needed, and cleanup also
+   happens on abnormal exit.  Used only as a FILE* buffer between filters, so the
+   name never has to be reopened. */
+FILE* mkstempFILE (char *pref, const char *mode)
+{
+	char dmode[16];
+	const char* name;
+
+	if (!pref || !*pref)
+		return NULL;
+
+	name = pid_tempname(pref);
+	if (!name)
+		return NULL;
+
+	snprintf(dmode, sizeof dmode, "%sD", mode);
+	return fopen(name, dmode);
+}
+
+#if 0 /* winflexbison: no external filters */
 /* Allocate and initialize an external filter.
  * @param chain the current chain or NULL for new chain
  * @param cmd the command to execute.
@@ -87,6 +115,7 @@ struct filter *filter_create_ext (struct filter *chain, const char *cmd,
 	va_end (ap);
 	return f;
 }
+#endif /* winflexbison */
 
 /* Allocate and initialize an internal filter.
  * @param chain the current chain or NULL for new chain
@@ -128,8 +157,46 @@ struct filter *filter_create_int (struct filter *chain,
  *  @param chain The head of the chain.
  *  @return true on success.
  */
-bool filter_apply_chain (struct filter * chain)
+bool filter_apply_chain (struct filter * chain, FILE* in_file, FILE* out_file)
 {
+	/* winflexbison: run this filter from in_file into out_file, or into a
+	 * temp file that feeds the rest of the chain. */
+	char out_file_name[] = "~0_flex_";
+	FILE* mid_out_file = NULL;
+	bool result = true;
+
+	if (!chain)
+		return true;
+
+	chain->in_file = in_file;
+	if (chain->next) {
+		++out_file_name[1];
+		mid_out_file = mkstempFILE(out_file_name, "wb+");
+		if (!mid_out_file)
+			flexerror (_("fail create temp file"));
+		chain->out_file = mid_out_file;
+	}
+	else
+		chain->out_file = out_file;
+
+	if (!chain->filter_func)
+		flexerror (_("fail call filter"));
+
+	if (chain->filter_func (chain) == -1)
+		lerr_fatal (_("%s failed"), "filter_func");
+
+	if (chain->next) {
+		if (fseek(chain->out_file, 0, SEEK_SET) != 0)
+			flexerror (_("fseek failed"));
+		result = filter_apply_chain(chain->next, chain->out_file, out_file);
+	}
+
+	/* closing the temp file deletes it */
+	if (mid_out_file && fclose(mid_out_file))
+		lerr (_("error close out file '%c'"), out_file_name[1]);
+
+	return result;
+#if 0 /* winflexbison: upstream's fork/pipe chain */
 	int     pid, pipes[2];
 
 
@@ -199,6 +266,7 @@ bool filter_apply_chain (struct filter * chain)
 	fseek (stdout, 0, SEEK_CUR);
 
 	return true;
+#endif /* winflexbison */
 }
 
 /** Truncate the chain to max_len number of filters.
@@ -234,9 +302,9 @@ int filter_tee_header (struct filter *chain)
 	 */
 
 	char    buf[512];
-	int     to_cfd = -1;
 	FILE   *to_c = NULL, *to_h = NULL;
 	bool    write_header;
+	FILE   *header_out_file = NULL; /* winflexbison */
 
 	write_header = (chain->extra != NULL);
 
@@ -245,16 +313,16 @@ int filter_tee_header (struct filter *chain)
 	 * stdout, and fork the rest of the chain again.
 	 */
 
-	if ((to_cfd = dup (1)) == -1)
-		lerr_fatal (_("%s failed"), "dup(1)");
-	to_c = fdopen (to_cfd, "w");
+	/* winflexbison: the C branch is this filter's out_file; the header
+	 * goes to a temp file first, and through the rest of the chain below. */
+	if (!chain->in_file || !chain->out_file)
+		flexfatal (_("filter_tee_header: no input or output file"));
+	to_c = chain->out_file;
 
 	if (write_header) {
-		if (freopen ((char *) chain->extra, "w", stdout) == NULL)
-			lerr_fatal (_("%s failed"), "freopen(headerfilename)");
-
-		filter_apply_chain (chain->next);
-		to_h = stdout;
+		to_h = mkstempFILE("~flex_hdr_", "wb+");
+		if (!to_h)
+			lerr_fatal (_("%s failed"), "fopen(headerfilename)");
 	}
 
 	/* Now to_c is a pipe to the C branch, and to_h is a pipe to the H branch.
@@ -280,7 +348,7 @@ int filter_tee_header (struct filter *chain)
 	fprintf (to_c, "m4_define( [[M4_YY_OUTFILE_NAME]],[[[[%s]]]])m4_dnl\n",
 		 env.outfilename != NULL ? env.outfilename : "<stdout>");
 
-	while (fgets (buf, sizeof buf, stdin)) {
+	while (fgets (buf, sizeof buf, chain->in_file)) { /* winflexbison */
 		fputs (buf, to_c);
 		if (write_header)
 			fputs (buf, to_h);
@@ -303,24 +371,48 @@ int filter_tee_header (struct filter *chain)
 			lerr (_("error writing output file %s"),
 				(char *) chain->extra);
 
-		else if (fclose (to_h))
+		/* winflexbison: run the rest of the chain over the header. */
+		if (fseek (to_h, 0, SEEK_SET))
+			flexerror (_("fseek failed"));
+
+		header_out_file = fopen ((char *) chain->extra, "wb");
+		if (!header_out_file)
+			lerr_fatal (_("%s failed"), "fopen(headerfilename)");
+
+		filter_apply_chain (chain->next, to_h, header_out_file);
+
+		if (fclose (to_h))
+			lerr (_("error closing output file %s"),
+				(char *) chain->extra);
+		if (fclose (header_out_file))
 			lerr (_("error closing output file %s"),
 				(char *) chain->extra);
 	}
 
+	/* winflexbison: to_c is closed by whoever opened it. */
 	fflush (to_c);
 	if (ferror (to_c))
 		lerr (_("error writing output file %s"),
 			env.outfilename != NULL ? env.outfilename : "<stdout>");
 
-	else if (fclose (to_c))
-		lerr (_("error closing output file %s"),
-			env.outfilename != NULL ? env.outfilename : "<stdout>");
-
-	while (wait (0) > 0) ;
-
-	FLEX_EXIT (0);
 	return 0;
+}
+
+/* winflexbison: m4 -P, run in-process (common/m4). */
+extern int main_m4 (int argc, char *const *argv, FILE* in, FILE* out);
+
+int filter_m4_p (struct filter *chain)
+{
+	char const *argv[4];
+	int i = 0;
+
+	argv[i++] = "M4";
+	argv[i++] = "-P";
+	argv[i] = NULL;
+
+	/* main_m4 takes m4's own "char *const *argv" signature, so cast away the
+	   const on the array elements; main_m4 does not write through it. */
+	return main_m4 (i, (char *const *) argv, chain->in_file, chain->out_file);
 }
 
 static bool is_blank_line (const char *str)
@@ -339,7 +431,6 @@ static bool is_blank_line (const char *str)
 int filter_fix_linedirs (struct filter *chain)
 {
 	char   buf[4096];
-	const char *cp;
 	const size_t readsz = sizeof buf;
 	int     lineno = 1;
 	bool    in_gen = true;	/* in generated code */
@@ -348,7 +439,7 @@ int filter_fix_linedirs (struct filter *chain)
 	if (!chain)
 		return 0;
 
-	while (fgets (buf, (int) readsz, stdin)) {
+	while (fgets (buf, (int) readsz, chain->in_file)) { /* winflexbison */
 
 		regmatch_t m[10];
 
@@ -419,16 +510,13 @@ int filter_fix_linedirs (struct filter *chain)
 			last_was_blank = false;
 		}
 
-		fputs (buf, stdout);
+		fputs (buf, chain->out_file); /* winflexbison */
 		lineno++;
 	}
-	fflush (stdout);
-	if (ferror (stdout))
+	/* winflexbison: out_file is closed by whoever opened it. */
+	fflush (chain->out_file);
+	if (ferror (chain->out_file))
 		lerr (_("error writing output file %s"),
-			env.outfilename != NULL ? env.outfilename : "<stdout>");
-
-	else if (fclose (stdout))
-		lerr (_("error closing output file %s"),
 			env.outfilename != NULL ? env.outfilename : "<stdout>");
 
 	return 0;

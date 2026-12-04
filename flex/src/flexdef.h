@@ -61,7 +61,8 @@
 #include <limits.h>
 #endif
 /* Required: dup() and dup2() in <unistd.h> */
-#include <unistd.h>
+/* winflexbison: MSVC has no <unistd.h>; <io.h> has _dup(). */
+#include <io.h>
 #ifdef HAVE_NETINET_IN_H
 #include <netinet/in.h>
 #endif
@@ -69,7 +70,7 @@
 #include <sys/params.h>
 #endif
 /* Required: wait() in <sys/wait.h> */
-#include <sys/wait.h>
+/* winflexbison: no child processes, so no wait(). */
 #ifdef HAVE_STDBOOL_H
 #include <stdbool.h>
 #elif !defined(__cplusplus) && (!defined(__STDC_VERSION__) || \
@@ -86,7 +87,7 @@
 /* Required: regcomp(), regexec() and regerror() in <regex.h> */
 #include <regex.h>
 /* Required: strcasecmp() in <strings.h> */
-#include <strings.h>
+/* winflexbison: MSVC has _stricmp() instead (see scanopt.c). */
 #include "flexint.h"
 
 /* We use gettext. So, when we write strings which should be translated, we
@@ -351,6 +352,7 @@ struct ctrl_bundle_t {
 	bool long_align;	// (-Ca flag), favor long-word alignment for speed 
 	bool no_yyinput;	// suppress use of yyinput()
 	bool no_unistd;		// suppress inclusion of unistd.h
+	bool win_compat;	// winflexbison: --wincompat, <io.h> in place of unistd.h
 	bool posix_compat;	// (-X) maximize compatibility with POSIX lex 
 	char *prefix;		// prefix for externally visible names, default "yy" 
 	trit reject_really_used;// Force generation of support code for reject operation
@@ -1117,7 +1119,8 @@ extern struct Buf top_buf;     /* contains %top code. String buffer. */
 /* For setjmp/longjmp (instead of calling exit(2)). Linkage in main.c */
 extern jmp_buf flex_main_jmp_buf;
 
-#define FLEX_EXIT(status) longjmp(flex_main_jmp_buf,(status)+1)
+/* winflexbison: there is no setjmp target in flex_main; just exit. */
+#define FLEX_EXIT(status) exit(status)
 
 /* Removes all \n and \r chars from tail of str. returns str. */
 extern char *chomp (char *str);
@@ -1159,6 +1162,8 @@ struct filter {
     void * extra;         /**< extra data passed to filter_func */
 	int     argc;         /**< arg count */
 	const char ** argv;   /**< arg vector, \0-terminated */
+	FILE*   in_file;      /**< winflexbison: input of this filter */
+	FILE*   out_file;     /**< winflexbison: output of this filter */
     struct filter * next; /**< next filter or NULL */
 };
 
@@ -1168,10 +1173,12 @@ extern struct filter *filter_create_ext (struct filter * chain, const char *cmd,
 struct filter *filter_create_int(struct filter *chain,
 				  int (*filter_func) (struct filter *),
                   void *extra);
-extern bool filter_apply_chain(struct filter * chain);
+extern bool filter_apply_chain(struct filter * chain, FILE* in_file, FILE* out_file);
 extern int filter_truncate(struct filter * chain, int max_len);
 extern int filter_tee_header(struct filter *chain);
 extern int filter_fix_linedirs(struct filter *chain);
+extern int filter_m4_p(struct filter *chain); /* winflexbison */
+extern FILE* mkstempFILE(char *pref, const char *mode); /* winflexbison */
 
 
 /*

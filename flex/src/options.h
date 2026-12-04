@@ -126,6 +126,7 @@ enum flexopt_flag_t {
 	OPT_TABLES_VERIFY,
 	OPT_TRACE,
 	OPT_NO_UNISTD_H,
+	OPT_WIN_COMPAT,		/* winflexbison */
 	OPT_VERBOSE,
 	OPT_VERSION,
 	OPT_WARN,

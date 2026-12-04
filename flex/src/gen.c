@@ -646,7 +646,7 @@ static void gentabs(void)
 	/* Note that this table is alternately defined if ctrl.fulltbl.
 	 * With REJECT its values are indices into yy_acclist.
 	 */
-	ptype = optimize_pack(reject ? MAX(sz, (size_t) (numas + 2)) : sz);
+	ptype = optimize_pack(reject ? MAX((size_t) sz, (size_t) (numas + 2)) : sz); /* winflexbison: (size_t) sz, C4018 on Win32 */
 	outn ("m4_define([[M4_HOOK_NEED_ACCEPT]], 1)");
 	out_str ("m4_define([[M4_HOOK_ACCEPT_TYPE]], [[%s]])", ptype->name);
 	out_dec ("m4_define([[M4_HOOK_ACCEPT_SIZE]], [[%d]])", sz);
@@ -751,7 +751,7 @@ static void gentabs(void)
 
 	/* Begin generating yy_base */
 	sz = total_states + 1;
-	ptype = optimize_pack(MAX(sz, (size_t) (tblend + numecs + 1)));
+	ptype = optimize_pack(MAX((size_t) sz, (size_t) (tblend + numecs + 1))); /* winflexbison: (size_t) sz, C4018 on Win32 */
 	out_str ("m4_define([[M4_HOOK_BASE_TYPE]], [[%s]])", ptype->name);
 	out_dec ("m4_define([[M4_HOOK_BASE_SIZE]], [[%d]])", sz);
 	outn ("m4_define([[M4_HOOK_BASE_BODY]], [[m4_dnl");
@@ -1008,7 +1008,7 @@ void make_tables (void)
 		gentabs ();
 	}
 
-	snprintf(buf, sizeof(buf), "footprint: %ld bytes\n", footprint);
+	snprintf(buf, sizeof(buf), "footprint: %zu bytes\n", footprint); /* winflexbison: was %ld */
 	comment(buf);
 	snprintf(buf, sizeof(buf), "tblend: %d\n", tblend);
 	comment(buf);

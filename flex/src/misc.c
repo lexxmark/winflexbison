@@ -132,6 +132,7 @@ unsigned char clower (int c)
 }
 
 
+#if 0 /* winflexbison: gnulib's xstrdup in winflexbison_common is used. */
 char *xstrdup(const char *s)
 {
 	char *s2;
@@ -141,6 +142,7 @@ char *xstrdup(const char *s)
 
 	return s2;
 }
+#endif
 
 
 /* cclcmp - compares two characters for use by qsort with '\0' sorting last. */

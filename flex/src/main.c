@@ -40,6 +40,10 @@
 #include "options.h"
 #include "tables.h"
 #include "parse.h"
+/* winflexbison: m4 runs in-process; output goes through a temp file. */
+#include "pid_tempname.h"
+#include <io.h>
+#include <fcntl.h>
 
 static char flex_version[] = FLEX_VERSION;
 
@@ -113,7 +117,13 @@ struct env_bundle_t env;
 /* Make sure program_name is initialized so we don't crash if writing
  * out an error message before getting the program name from argv[0].
  */
-char   *program_name = "flex";
+char   *program_name = "win_flex.exe";
+
+/* winflexbison: the raw output is written to this temp file (as stdout),
+ * then run through the filter chain in flexend(). */
+static int prev_stdout = 0;
+static char *flex_temp_out_main = NULL;
+static char *basename2 (char *path, char **ext_path);
 
 static const char outfile_template[] = "lex.%s.%s";
 static const char *backing_name = "lex.backup";
@@ -123,8 +133,6 @@ static const char tablesfile_template[] = "lex.%s.tables";
 extern FILE* yyout;
 
 static char outfile_path[MAXLINE];
-static int outfile_created = 0;
-static int _stdout_closed = 0; /* flag to prevent double-fclose() on stdout. */
 const char *escaped_qstart = "]]M4_YY_NOOP[M4_YY_NOOP[M4_YY_NOOP[[";
 const char *escaped_qend   = "]]M4_YY_NOOP]M4_YY_NOOP]M4_YY_NOOP[[";
 
@@ -135,8 +143,11 @@ int flex_main (int argc, char *argv[]);
 
 int flex_main (int argc, char *argv[])
 {
-	int     i, exit_status, child_status;
+	int     i;
 	int	did_eof_rule = false;
+
+#if 0 /* winflexbison: FLEX_EXIT is exit(); there are no child processes. */
+	int     exit_status, child_status;
 
 	/* Set a longjmp target. Yes, I know it's a hack, but it gets worse: The
 	 * return value of setjmp, if non-zero, is the desired exit code PLUS ONE.
@@ -162,6 +173,18 @@ int flex_main (int argc, char *argv[])
 			}
 		}
 		return exit_status - 1;
+	}
+#endif
+
+	/* winflexbison: WINFLEXBISON_BINARY_OUTPUT=Y keeps stdout and stderr
+	 * from turning \n into \r\n. */
+	{
+		char const* cp = getenv("WINFLEXBISON_BINARY_OUTPUT");
+		if (cp && (strcmp(cp, "Y") == 0))
+		{
+			(void)_setmode(_fileno(stdout), _O_BINARY);
+			(void)_setmode(_fileno(stderr), _O_BINARY);
+		}
 	}
 
 	flexinit (argc, argv);
@@ -321,13 +344,11 @@ static const char *cxx_header_name (void)
 
 void initialize_output_filters(void)
 {
-	const char * m4 = NULL;
-
 	/* The header file is opened later, in a forked child, where a failure
 	 * cannot be reported cleanly. Check here that we can write it.
 	 */
 	if (env.headerfilename != NULL) {
-		FILE *hf = fopen (env.headerfilename, "w");
+		FILE *hf = fopen (env.headerfilename, "wb");
 
 		if (hf == NULL)
 			lerr (_("can't open %s: %s"),
@@ -348,17 +369,53 @@ void initialize_output_filters(void)
 
 	output_chain = filter_create_int(NULL, filter_tee_header,
 					 cxx_header_file () ? NULL : env.headerfilename);
-	if ( !(m4 = getenv("M4"))) {
-		m4 = M4;
-	}
-	filter_create_ext(output_chain, m4, "-P", (char *) 0);
+	/* winflexbison: m4 runs in-process (filter_m4_p), and the chain is
+	 * applied in flexend(), once the whole output is in the temp file. */
+	filter_create_int(output_chain, filter_m4_p, NULL);
 	filter_create_int(output_chain, filter_fix_linedirs, NULL);
+
+	prev_stdout = _dup(1);
+	flex_temp_out_main = xstrdup(pid_tempname("~flex_out_main_"));
+	/* "D": delete-on-close, so the temp is removed even on abnormal exit
+	   (accessed only via the stdout FILE*, never reopened by name). */
+	if (freopen(flex_temp_out_main, "w+D", stdout) == NULL)
+		lerr(_("could not create %s"), flex_temp_out_main);
+}
+
+/* winflexbison: run the filter chain over the temp file into the output
+ * file (or the real stdout), then close the temp file, which deletes it. */
+static void apply_output_filters(void)
+{
+	FILE *out = NULL;
+
+	fflush(stdout);
+	if (fseek(stdout, 0, SEEK_SET))
+		flexerror(_("fseek for temp out failed"));
+
+	if (!env.use_stdout) {
+		out = fopen(env.outfilename, "wb+");
+		if (out == NULL)
+			lerr(_("could not create %s"), env.outfilename);
+	}
+	else {
+		out = _fdopen(prev_stdout, "w+");
+		if (out == NULL)
+			lerr(_("stdout is not initialized"));
+	}
 
 	/* For debugging, only run the requested number of filters. */
 	if (preproc_level > 0) {
 		filter_truncate(output_chain, preproc_level);
-		filter_apply_chain(output_chain);
+		filter_apply_chain(output_chain, stdout, out);
 	}
+
+	if (!env.use_stdout && fclose(out))
+		lerr(_("could not close %s"), env.outfilename);
+
+	if (fclose(stdout))
+		lerr(_("error closing file %s"), flex_temp_out_main);
+	free(flex_temp_out_main);
+	flex_temp_out_main = NULL;
 }
 
 
@@ -469,22 +526,15 @@ void check_options (void)
 		}
 	}
 
+	/* winflexbison: only pick the name here; apply_output_filters()
+	 * creates the file once the output is complete. */
 	if (!env.use_stdout) {
-		FILE   *prev_stdout;
-
 		if (!env.did_outfilename) {
 			snprintf (outfile_path, sizeof(outfile_path), outfile_template,
 				  ctrl.prefix, suffix());
 
 			env.outfilename = outfile_path;
 		}
-
-		prev_stdout = freopen (env.outfilename, "w+", stdout);
-
-		if (prev_stdout == NULL)
-			lerr (_("could not create %s"), env.outfilename);
-
-		outfile_created = 1;
 	}
 }
 
@@ -516,19 +566,10 @@ void flexend (int exit_status)
 				env.skelname);
 	}
 
-	if (exit_status != 0 && outfile_created) {
-		if (ferror (stdout))
-			lerr (_("error writing output file %s"),
-				env.outfilename);
-
-		else if ((_stdout_closed = 1) && fclose (stdout))
-			lerr (_("error closing output file %s"),
-				env.outfilename);
-
-		else if (unlink (env.outfilename))
-			lerr (_("error deleting output file %s"),
-				env.outfilename);
-	}
+	/* winflexbison: the output file is only created on success, so there
+	 * is nothing to delete on failure; the temp file deletes itself. */
+	if (exit_status == 0 && flex_temp_out_main != NULL)
+		apply_output_filters();
 
 
 	if (env.backing_up_report && ctrl.backing_up_file) {
@@ -779,11 +820,15 @@ void flexinit (int argc, char **argv)
 	sf_init ();
 
 	/* Enable C++ if program name ends with '+'. */
-	program_name = argv[0];
+	/* winflexbison: drop the directory, and look for the '+' before the
+	 * extension (win_flex+.exe). */
+	{
+		char *ext_path = NULL;
 
-	if (program_name != NULL &&
-	    program_name[strlen (program_name) - 1] == '+')
-		ctrl.C_plus_plus = true;
+		program_name = basename2 (argv[0], &ext_path);
+		if (ext_path != NULL && ext_path[-1] == '+')
+			ctrl.C_plus_plus = true;
+	}
 
 	/* read flags */
 	sopt = scanopt_init (flexopts, argc, argv, 0);
@@ -973,6 +1018,10 @@ void flexinit (int argc, char **argv)
 			ctrl.no_unistd = true;
 			break;
 
+		    case OPT_WIN_COMPAT: /* winflexbison */
+			ctrl.win_compat = true;
+			break;
+
 		    case OPT_TABLES_FILE:
 			tablesext = true;
 			free(tablesfilename);
@@ -992,7 +1041,9 @@ void flexinit (int argc, char **argv)
 			break;
 
 		    case OPT_VERSION:
-			printf ("%s %s\n", (ctrl.C_plus_plus ? "flex++" : "flex"), flex_version);
+			/* winflexbison: "win_flex.exe 2.7.16", as before 2.7: CMake's
+			 * FindFLEX finds the version after the executable's own name. */
+			printf ("%s %s\n", program_name, flex_version);
 			FLEX_EXIT (0);
 
 		    case OPT_WARN:
@@ -1309,7 +1360,7 @@ void readin (void)
 			snprintf (tablesfilename, nbytes, tablesfile_template, ctrl.prefix);
 		}
 
-		if ((tablesout = fopen (tablesfilename, "w")) == NULL)
+		if ((tablesout = fopen (tablesfilename, "wb")) == NULL)
 			lerr (_("could not create %s"), tablesfilename);
 		free(tablesfilename);
 		tablesfilename = 0;
@@ -1395,7 +1446,7 @@ void readin (void)
 	}
 
 	if (env.backing_up_report) {
-		ctrl.backing_up_file = fopen (backing_name, "w");
+		ctrl.backing_up_file = fopen (backing_name, "wb");
 		if (ctrl.backing_up_file == NULL)
 			lerr (_
 				("could not create backing-up info file %s"),
@@ -1672,7 +1723,7 @@ void readin (void)
 		visible_define("M4_MODE_NO_YYINPUT");
 
 	if (ctrl.bufsize != 0)
-	    visible_define_int("M4_MODE_YY_BUFSIZE", ctrl.bufsize);
+	    visible_define_int("M4_MODE_YY_BUFSIZE", (int) ctrl.bufsize); /* winflexbison: cast */
 
 	if (ctrl.yyterminate != NULL)
 	    visible_define_str("M4_MODE_YYTERMINATE", ctrl.yyterminate);
@@ -1738,6 +1789,8 @@ void readin (void)
 
 	if (ctrl.no_unistd)
 		visible_define("M4_YY_NO_UNISTD_H");
+	if (ctrl.win_compat) /* winflexbison */
+		visible_define("M4_YY_WIN_COMPAT");
 
 	if (ctrl.always_interactive)
 		visible_define("M4_YY_ALWAYS_INTERACTIVE");
@@ -1816,6 +1869,24 @@ void set_up_initial_allocations (void)
 }
 
 
+/* winflexbison: the file name part of path, which may use / or \.
+ * *ext_path is set to its last '.', if that is after the first char. */
+static char *basename2 (char *path, char **ext_path)
+{
+	char   *b = path, *e = NULL;
+
+	for (; *path; path++)
+		if (*path == '/' || *path == '\\')
+			b = path + 1;
+		else if (*path == '.')
+			e = path;
+
+	if (e != NULL && e > b)
+		*ext_path = e;
+
+	return b;
+}
+
 void usage (void)
 {
 	FILE   *f = stdout;
@@ -1887,6 +1958,7 @@ void usage (void)
 		 "       --bison-locations   include yylloc support.\n"
 		 "       --stdinit           initialize yyin/yyout to stdin/stdout\n"
 		 "       --nounistd          do not include <unistd.h>\n"
+		 "       --wincompat         windows compatibility (uses <io.h> instead of <unistd.h> and _isatty, _fileno functions)\n"
 		 "       --noFUNCTION        do not generate a particular FUNCTION\n"), f);
 
 	putc ('\n', f);

@@ -696,7 +696,7 @@ static char *whole_call(const char *);
 			}
 
 	"["({FIRST_CCL_CHAR}|{CCL_EXPR})({CCL_CHAR}|{CCL_EXPR})*	{
-			int cclval;
+			int cclval = 0; /* winflexbison: = 0, as it is only used under if (0) and MSVC warns C4101 */
 
 			if(yyleng < MAXLINE)
         		 {

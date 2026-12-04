@@ -15,8 +15,10 @@ add_executable(${PROJECT_NAME}
    ${SOURCE_FILES}
 )
 
+# HAVE_CONFIG_H: flex's sources take VERSION and the HAVE_* switches from
+# src/config.h, written by hand for MSVC.
 target_compile_definitions(${PROJECT_NAME}
-    PRIVATE "_CONSOLE")
+    PRIVATE "_CONSOLE" "HAVE_CONFIG_H")
 
 target_include_directories(${PROJECT_NAME} PRIVATE "src")
 

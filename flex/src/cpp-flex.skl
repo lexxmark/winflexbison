@@ -1284,6 +1284,15 @@ m4_ifdef( [[M4_YY_IN_HEADER]], [[#endif]])
 
 m4_ifdef( [[M4_YY_NO_UNISTD_H]],,
 [[
+m4_dnl winflexbison: --wincompat takes <io.h> and the _-prefixed names.
+m4_ifdef( [[M4_YY_WIN_COMPAT]],
+[[
+/*windows compatibility case*/
+#include <io.h>
+#define isatty _isatty
+#define fileno _fileno
+]],
+[[
 #ifndef YY_NO_UNISTD_H
 /* Special case for "unistd.h", since it is non-ANSI. We include it way
  * down here because we want the user's section 1 to have been scanned first.
@@ -1296,6 +1305,7 @@ m4_ifdef([[M4_MODE_CXX_ONLY]], [[
 #include <unistd.h>
 ]])
 #endif
+]])
 ]])
 
 m4_ifdef( [[M4_MODE_EXTRA_TYPE]],
@@ -1712,7 +1722,8 @@ m4_ifdef( [[M4_MODE_NO_CPP_USE_READ]], [[
 		if ( c == EOF && ferror( yyin ) ) {
 			YY_FATAL_ERROR( "input in flex scanner failed" );
 		}
-		result = n;
+m4_dnl winflexbison: n <= max_size, an int; without the cast MSVC x64 warns C4267.
+		result = (int) n;
 	} else {
 		errno=0;
 		while ( (result = (int) fread(buf, 1, (yy_size_t) max_size, yyin)) == 0 && ferror(yyin)) {
@@ -1729,7 +1740,8 @@ m4_ifdef( [[M4_MODE_NO_CPP_USE_READ]], [[
 
 m4_ifdef([[M4_MODE_CXX_ONLY]], [[
 %# C++ definition
-	if ( (int)(result = LexerInput( (char *) buf, max_size )) < 0 ) {
+m4_dnl winflexbison: LexerInput takes an int; without the cast MSVC x64 warns C4267.
+	if ( (int)(result = LexerInput( (char *) buf, (int) max_size )) < 0 ) {
 		YY_FATAL_ERROR( "input in flex scanner failed" );
 	}
 ]])

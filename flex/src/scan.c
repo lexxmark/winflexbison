@@ -31,6 +31,7 @@
 /* M4_MODE_C_ONLY */
 /* M4_MODE_PREFIX = yy */
 /* M4_YY_NO_TOP_STATE */
+/* M4_YY_WIN_COMPAT */
 /* M4_YY_STACK_USED */
 /* M4_MODE_NO_REWRITE */
 /* END of m4 controls */
@@ -2540,7 +2541,7 @@ extern const char *escaped_qstart, *escaped_qend;
     if (!indented_code) line_directive_out(NULL, NULL, linenum);	\
 } while (0)
 
-#line 2544 "scan.c"
+#line 2545 "scan.c"
 
 #line 164 "scan.l"
 void context_call(char *);
@@ -2548,8 +2549,8 @@ void legacy_call(char *);
 void context_member(char *, const char *);
 static char *whole_call(const char *);
 #undef yyreject
-#line 2552 "scan.c"
 #line 2553 "scan.c"
+#line 2554 "scan.c"
 
 #define INITIAL 0
 #define SECT2 1
@@ -2579,15 +2580,10 @@ static char *whole_call(const char *);
 #define SECT3_NOESCAPE 25
 #define CHARACTER_CONSTANT 26
 
-#ifndef YY_NO_UNISTD_H
-/* Special case for "unistd.h", since it is non-ANSI. We include it way
- * down here because we want the user's section 1 to have been scanned first.
- * The user has a chance to override it with an option.
- */
-
-#include <unistd.h>
-
-#endif
+/*windows compatibility case*/
+#include <io.h>
+#define isatty _isatty
+#define fileno _fileno
 
 #ifndef YY_EXTRA_TYPE
 #define YY_EXTRA_TYPE void *
@@ -2734,7 +2730,7 @@ static int yyread(char *buf, size_t max_size ) {
 		if ( c == EOF && ferror( yyin ) ) {
 			YY_FATAL_ERROR( "input in flex scanner failed" );
 		}
-		result = n;
+		result = (int) n;
 	} else {
 		errno=0;
 		while ( (result = (int) fread(buf, 1, (yy_size_t) max_size, yyin)) == 0 && ferror(yyin)) {
@@ -2848,7 +2844,7 @@ YY_DECL {
 	char nmdef[MAXLINE];
 
 
-#line 2852 "scan.c"
+#line 2848 "scan.c"
 
 		while ( /*CONSTCOND*/1 ) {		/* loops until end-of-file is reached */
 
@@ -2941,41 +2937,41 @@ yy_current_state += YY_AT_BOL();
 
 /* %% [5.0] user actions get inserted here */
 
-#line 2945 "scan.c"
+#line 2941 "scan.c"
 	case 1:
 YY_RULE_SETUP
 
 #line 181 "scan.l"
 START_CODEBLOCK(true);
-#line 2951 "scan.c"
+#line 2947 "scan.c"
 	YY_BREAK
 	case 2:
 YY_RULE_SETUP
 
 #line 182 "scan.l"
 add_action("/*[""["); yy_push_state( COMMENT );
-#line 2958 "scan.c"
+#line 2954 "scan.c"
 	YY_BREAK
 	case 3:
 YY_RULE_SETUP
 
 #line 183 "scan.l"
 yy_push_state( LINEDIR );
-#line 2965 "scan.c"
+#line 2961 "scan.c"
 	YY_BREAK
 	case 4:
 YY_RULE_SETUP
 
 #line 184 "scan.l"
 return SCDECL;
-#line 2972 "scan.c"
+#line 2968 "scan.c"
 	YY_BREAK
 	case 5:
 YY_RULE_SETUP
 
 #line 185 "scan.l"
 return XSCDECL;
-#line 2979 "scan.c"
+#line 2975 "scan.c"
 	YY_BREAK
 	case 6:
 /* rule 6 can match eol */
@@ -2983,7 +2979,7 @@ YY_RULE_SETUP
 
 #line 186 "scan.l"
 START_CODEBLOCK(false);
-#line 2987 "scan.c"
+#line 2983 "scan.c"
 	YY_BREAK
 	case 7:
 /* rule 7 can match eol */
@@ -3002,21 +2998,21 @@ YY_RULE_SETUP
                 brace_depth = 1;
                 yy_push_state(CODEBLOCK_MATCH_BRACE);
             }
-#line 3006 "scan.c"
+#line 3002 "scan.c"
 	YY_BREAK
 	case 8:
 YY_RULE_SETUP
 
 #line 200 "scan.l"
 format_synerr( _("malformed '%s' directive"), "%top" );
-#line 3013 "scan.c"
+#line 3009 "scan.c"
 	YY_BREAK
 	case 9:
 YY_RULE_SETUP
 
 #line 202 "scan.l"
 /* discard */
-#line 3020 "scan.c"
+#line 3016 "scan.c"
 	YY_BREAK
 	case 10:
 YY_RULE_SETUP
@@ -3030,7 +3026,7 @@ YY_RULE_SETUP
 			BEGIN(SECT2PROLOG);
 			return SECTEND;
 			}
-#line 3034 "scan.c"
+#line 3030 "scan.c"
 	YY_BREAK
 	case 11:
 /* rule 11 can match eol */
@@ -3038,7 +3034,7 @@ YY_RULE_SETUP
 
 #line 213 "scan.l"
 ctrl.yytext_is_array = false; ++linenum;
-#line 3042 "scan.c"
+#line 3038 "scan.c"
 	YY_BREAK
 	case 12:
 /* rule 12 can match eol */
@@ -3046,14 +3042,14 @@ YY_RULE_SETUP
 
 #line 214 "scan.l"
 ctrl.yytext_is_array = true; ++linenum;
-#line 3050 "scan.c"
+#line 3046 "scan.c"
 	YY_BREAK
 	case 13:
 YY_RULE_SETUP
 
 #line 216 "scan.l"
 BEGIN(OPTION); return TOK_OPTION;
-#line 3057 "scan.c"
+#line 3053 "scan.c"
 	YY_BREAK
 	case 14:
 /* rule 14 can match eol */
@@ -3061,7 +3057,7 @@ YY_RULE_SETUP
 
 #line 218 "scan.l"
 ++linenum; /* ignore */
-#line 3065 "scan.c"
+#line 3061 "scan.c"
 	YY_BREAK
 	case 15:
 /* rule 15 can match eol */
@@ -3069,21 +3065,21 @@ YY_RULE_SETUP
 
 #line 219 "scan.l"
 ++linenum;	/* ignore */
-#line 3073 "scan.c"
+#line 3069 "scan.c"
 	YY_BREAK
 /* xgettext: no-c-format */
-#line 3076 "scan.c"
+#line 3072 "scan.c"
 /* TRANSLATORS: A "directive" is a line in the first section of the
 	   input that starts with a percent sign, such as %option or %top.
 	   Do not translate the directive names. */
-#line 3080 "scan.c"
+#line 3076 "scan.c"
 	case 16:
 /* rule 16 can match eol */
 YY_RULE_SETUP
 
 #line 225 "scan.l"
 synerr( _( "unrecognized '%' directive" ) );
-#line 3087 "scan.c"
+#line 3083 "scan.c"
 	YY_BREAK
 	case 17:
 YY_RULE_SETUP
@@ -3103,14 +3099,14 @@ YY_RULE_SETUP
 			didadef = false;
 			BEGIN(PICKUPDEF);
 			}
-#line 3107 "scan.c"
+#line 3103 "scan.c"
 	YY_BREAK
 	case 18:
 YY_RULE_SETUP
 
 #line 242 "scan.l"
 RETURNNAME;
-#line 3114 "scan.c"
+#line 3110 "scan.c"
 	YY_BREAK
 	case 19:
 /* rule 19 can match eol */
@@ -3118,7 +3114,7 @@ YY_RULE_SETUP
 
 #line 243 "scan.l"
 ++linenum; /* allows blank lines in section 1 */
-#line 3122 "scan.c"
+#line 3118 "scan.c"
 	YY_BREAK
 	case 20:
 /* rule 20 can match eol */
@@ -3126,25 +3122,25 @@ YY_RULE_SETUP
 
 #line 244 "scan.l"
 ACTION_ECHO; ++linenum; /* maybe end of comment line */
-#line 3130 "scan.c"
+#line 3126 "scan.c"
 	YY_BREAK
 
-#line 3133 "scan.c"
+#line 3129 "scan.c"
 /* */
-#line 3135 "scan.c"
+#line 3131 "scan.c"
 	case 21:
 YY_RULE_SETUP
 
 #line 249 "scan.l"
 ACTION_ECHO;
-#line 3141 "scan.c"
+#line 3137 "scan.c"
 	YY_BREAK
 	case 22:
 YY_RULE_SETUP
 
 #line 250 "scan.l"
 ACTION_ECHO;
-#line 3148 "scan.c"
+#line 3144 "scan.c"
 	YY_BREAK
 	case 23:
 /* rule 23 can match eol */
@@ -3152,56 +3148,56 @@ YY_RULE_SETUP
 
 #line 252 "scan.l"
 ++linenum; ACTION_ECHO;
-#line 3156 "scan.c"
+#line 3152 "scan.c"
 	YY_BREAK
 
-#line 3159 "scan.c"
+#line 3155 "scan.c"
 
-#line 3161 "scan.c"
+#line 3157 "scan.c"
 	case 24:
 YY_RULE_SETUP
 
 #line 255 "scan.l"
 add_action("*/]""]"); yy_pop_state();
-#line 3167 "scan.c"
+#line 3163 "scan.c"
 	YY_BREAK
 
-#line 3170 "scan.c"
+#line 3166 "scan.c"
 
-#line 3172 "scan.c"
+#line 3168 "scan.c"
 	case 25:
 YY_RULE_SETUP
 
 #line 258 "scan.l"
 ACTION_ECHO; yy_pop_state();
-#line 3178 "scan.c"
+#line 3174 "scan.c"
 	YY_BREAK
 
-#line 3181 "scan.c"
+#line 3177 "scan.c"
 
-#line 3183 "scan.c"
+#line 3179 "scan.c"
 /* This is the same as COMMENT, but is discarded rather than output. */
-#line 3185 "scan.c"
+#line 3181 "scan.c"
 	case 26:
 YY_RULE_SETUP
 
 #line 263 "scan.l"
 yy_pop_state();
-#line 3191 "scan.c"
+#line 3187 "scan.c"
 	YY_BREAK
 	case 27:
 YY_RULE_SETUP
 
 #line 264 "scan.l"
 ;
-#line 3198 "scan.c"
+#line 3194 "scan.c"
 	YY_BREAK
 	case 28:
 YY_RULE_SETUP
 
 #line 265 "scan.l"
 ;
-#line 3205 "scan.c"
+#line 3201 "scan.c"
 	YY_BREAK
 	case 29:
 /* rule 29 can match eol */
@@ -3209,25 +3205,25 @@ YY_RULE_SETUP
 
 #line 266 "scan.l"
 ++linenum;
-#line 3213 "scan.c"
+#line 3209 "scan.c"
 	YY_BREAK
 
-#line 3216 "scan.c"
+#line 3212 "scan.c"
 
-#line 3218 "scan.c"
+#line 3214 "scan.c"
 	case 30:
 YY_RULE_SETUP
 
 #line 270 "scan.l"
 yy_pop_state();
-#line 3224 "scan.c"
+#line 3220 "scan.c"
 	YY_BREAK
 	case 31:
 YY_RULE_SETUP
 
 #line 271 "scan.l"
 ;
-#line 3231 "scan.c"
+#line 3227 "scan.c"
 	YY_BREAK
 	case 32:
 /* rule 32 can match eol */
@@ -3235,26 +3231,26 @@ YY_RULE_SETUP
 
 #line 272 "scan.l"
 ++linenum;
-#line 3239 "scan.c"
+#line 3235 "scan.c"
 	YY_BREAK
 
-#line 3242 "scan.c"
+#line 3238 "scan.c"
 
-#line 3244 "scan.c"
+#line 3240 "scan.c"
 	case 33:
 /* rule 33 can match eol */
 YY_RULE_SETUP
 
 #line 276 "scan.l"
 yy_pop_state();
-#line 3251 "scan.c"
+#line 3247 "scan.c"
 	YY_BREAK
 	case 34:
 YY_RULE_SETUP
 
 #line 277 "scan.l"
 linenum = myctoi( yytext );
-#line 3258 "scan.c"
+#line 3254 "scan.c"
 	YY_BREAK
 	case 35:
 YY_RULE_SETUP
@@ -3286,58 +3282,58 @@ YY_RULE_SETUP
 				infilename = fname;
 			}
 			}
-#line 3290 "scan.c"
+#line 3286 "scan.c"
 	YY_BREAK
 	case 36:
 YY_RULE_SETUP
 
 #line 305 "scan.l"
 /* ignore spurious characters */
-#line 3297 "scan.c"
+#line 3293 "scan.c"
 	YY_BREAK
 
-#line 3300 "scan.c"
+#line 3296 "scan.c"
 
-#line 3302 "scan.c"
+#line 3298 "scan.c"
 	case 37:
 YY_RULE_SETUP
 
 #line 308 "scan.l"
 ACTION_ECHO_QSTART;
-#line 3308 "scan.c"
+#line 3304 "scan.c"
 	YY_BREAK
 	case 38:
 YY_RULE_SETUP
 
 #line 309 "scan.l"
 ACTION_ECHO_QEND;
-#line 3315 "scan.c"
+#line 3311 "scan.c"
 	YY_BREAK
 
-#line 3318 "scan.c"
+#line 3314 "scan.c"
 
-#line 3320 "scan.c"
+#line 3316 "scan.c"
 	case 39:
 /* rule 39 can match eol */
 YY_RULE_SETUP
 
 #line 313 "scan.l"
 ++linenum; END_CODEBLOCK;
-#line 3327 "scan.c"
+#line 3323 "scan.c"
 	YY_BREAK
 	case 40:
 YY_RULE_SETUP
 
 #line 314 "scan.l"
 ACTION_ECHO;
-#line 3334 "scan.c"
+#line 3330 "scan.c"
 	YY_BREAK
 	case 41:
 YY_RULE_SETUP
 
 #line 315 "scan.l"
 ACTION_ECHO;
-#line 3341 "scan.c"
+#line 3337 "scan.c"
 	YY_BREAK
 	case 42:
 /* rule 42 can match eol */
@@ -3349,12 +3345,12 @@ YY_RULE_SETUP
 			ACTION_ECHO;
 			if ( indented_code ) END_CODEBLOCK;
 			}
-#line 3353 "scan.c"
+#line 3349 "scan.c"
 	YY_BREAK
 
-#line 3356 "scan.c"
+#line 3352 "scan.c"
 
-#line 3358 "scan.c"
+#line 3354 "scan.c"
 	case 43:
 YY_RULE_SETUP
 
@@ -3366,7 +3362,7 @@ YY_RULE_SETUP
                 }else
                     buf_strnappend(&top_buf, yytext, yyleng);
             }
-#line 3370 "scan.c"
+#line 3366 "scan.c"
 	YY_BREAK
 	case 44:
 YY_RULE_SETUP
@@ -3376,7 +3372,7 @@ YY_RULE_SETUP
                 brace_depth++;
                 buf_strnappend(&top_buf, yytext, yyleng);
             }
-#line 3380 "scan.c"
+#line 3376 "scan.c"
 	YY_BREAK
 	case 45:
 /* rule 45 can match eol */
@@ -3387,21 +3383,21 @@ YY_RULE_SETUP
                 ++linenum;
                 buf_strnappend(&top_buf, yytext, yyleng);
             }
-#line 3391 "scan.c"
+#line 3387 "scan.c"
 	YY_BREAK
 	case 46:
 YY_RULE_SETUP
 
 #line 342 "scan.l"
 buf_strnappend(&top_buf, escaped_qstart, (int) strlen(escaped_qstart));
-#line 3398 "scan.c"
+#line 3394 "scan.c"
 	YY_BREAK
 	case 47:
 YY_RULE_SETUP
 
 #line 343 "scan.l"
 buf_strnappend(&top_buf, escaped_qend, (int) strlen(escaped_qend));
-#line 3405 "scan.c"
+#line 3401 "scan.c"
 	YY_BREAK
 	case 48:
 YY_RULE_SETUP
@@ -3410,7 +3406,7 @@ YY_RULE_SETUP
 {
        buf_strnappend(&top_buf, yytext, yyleng);
     }
-#line 3414 "scan.c"
+#line 3410 "scan.c"
 	YY_BREAK
 	case YY_STATE_EOF(CODEBLOCK_MATCH_BRACE):
 #line 348 "scan.l"
@@ -3419,18 +3415,18 @@ YY_RULE_SETUP
                 synerr(_("Unmatched '{'"));
                 return YY_NULL;
                 }
-#line 3423 "scan.c"
+#line 3419 "scan.c"
 	YY_BREAK
 
-#line 3426 "scan.c"
+#line 3422 "scan.c"
 
-#line 3428 "scan.c"
+#line 3424 "scan.c"
 	case 49:
 YY_RULE_SETUP
 
 #line 357 "scan.l"
 /* separates name and definition */
-#line 3434 "scan.c"
+#line 3430 "scan.c"
 	YY_BREAK
 	case 50:
 YY_RULE_SETUP
@@ -3457,7 +3453,7 @@ YY_RULE_SETUP
 			ndinstal( nmstr, nmdef );
 			didadef = true;
 			}
-#line 3461 "scan.c"
+#line 3457 "scan.c"
 	YY_BREAK
 	case 51:
 /* rule 51 can match eol */
@@ -3470,68 +3466,68 @@ YY_RULE_SETUP
 			BEGIN(INITIAL);
 			++linenum;
 			}
-#line 3474 "scan.c"
+#line 3470 "scan.c"
 	YY_BREAK
 
-#line 3477 "scan.c"
+#line 3473 "scan.c"
 
-#line 3479 "scan.c"
+#line 3475 "scan.c"
 	case 52:
 /* rule 52 can match eol */
 YY_RULE_SETUP
 
 #line 391 "scan.l"
 ++linenum; BEGIN(INITIAL);
-#line 3486 "scan.c"
+#line 3482 "scan.c"
 	YY_BREAK
 	case 53:
 YY_RULE_SETUP
 
 #line 392 "scan.l"
 option_sense = true;
-#line 3493 "scan.c"
+#line 3489 "scan.c"
 	YY_BREAK
 	case 54:
 YY_RULE_SETUP
 
 #line 394 "scan.l"
 return '=';
-#line 3500 "scan.c"
+#line 3496 "scan.c"
 	YY_BREAK
 	case 55:
 YY_RULE_SETUP
 
 #line 395 "scan.l"
 {nmval = atoi(yytext); return TOK_NUMERIC;}
-#line 3507 "scan.c"
+#line 3503 "scan.c"
 	YY_BREAK
 	case 56:
 YY_RULE_SETUP
 
 #line 397 "scan.l"
 option_sense = ! option_sense;
-#line 3514 "scan.c"
+#line 3510 "scan.c"
 	YY_BREAK
 	case 57:
 YY_RULE_SETUP
 
 #line 399 "scan.l"
 ctrl.csize = option_sense ? 128 : 256;
-#line 3521 "scan.c"
+#line 3517 "scan.c"
 	YY_BREAK
 	case 58:
 YY_RULE_SETUP
 
 #line 400 "scan.l"
 ctrl.csize = option_sense ? 256 : 128;
-#line 3528 "scan.c"
+#line 3524 "scan.c"
 	YY_BREAK
 	case 59:
 YY_RULE_SETUP
 
 #line 402 "scan.l"
 ctrl.long_align = option_sense;
-#line 3535 "scan.c"
+#line 3531 "scan.c"
 	YY_BREAK
 	case 60:
 YY_RULE_SETUP
@@ -3541,35 +3537,35 @@ YY_RULE_SETUP
 			ctrl.always_interactive = option_sense;
 			ctrl.interactive = (trit)option_sense;
 			}
-#line 3545 "scan.c"
+#line 3541 "scan.c"
 	YY_BREAK
 	case 61:
 YY_RULE_SETUP
 
 #line 407 "scan.l"
 ctrl.yytext_is_array = option_sense;
-#line 3552 "scan.c"
+#line 3548 "scan.c"
 	YY_BREAK
 	case 62:
 YY_RULE_SETUP
 
 #line 408 "scan.l"
 env.backing_up_report = option_sense;
-#line 3559 "scan.c"
+#line 3555 "scan.c"
 	YY_BREAK
 	case 63:
 YY_RULE_SETUP
 
 #line 409 "scan.l"
 ctrl.interactive = (trit)!option_sense;
-#line 3566 "scan.c"
+#line 3562 "scan.c"
 	YY_BREAK
 	case 64:
 YY_RULE_SETUP
 
 #line 410 "scan.l"
 ctrl.bison_bridge_lval = option_sense;
-#line 3573 "scan.c"
+#line 3569 "scan.c"
 	YY_BREAK
 	case 65:
 YY_RULE_SETUP
@@ -3578,49 +3574,49 @@ YY_RULE_SETUP
 { if((ctrl.bison_bridge_lloc = option_sense))
                             ctrl.bison_bridge_lval = true;
 			}
-#line 3582 "scan.c"
+#line 3578 "scan.c"
 	YY_BREAK
 	case 66:
 YY_RULE_SETUP
 
 #line 414 "scan.l"
 ctrl.C_plus_plus = option_sense;
-#line 3589 "scan.c"
+#line 3585 "scan.c"
 	YY_BREAK
 	case 67:
 YY_RULE_SETUP
 
 #line 415 "scan.l"
 sf_set_case_ins(!option_sense);
-#line 3596 "scan.c"
+#line 3592 "scan.c"
 	YY_BREAK
 	case 68:
 YY_RULE_SETUP
 
 #line 416 "scan.l"
 sf_set_case_ins(option_sense);
-#line 3603 "scan.c"
+#line 3599 "scan.c"
 	YY_BREAK
 	case 69:
 YY_RULE_SETUP
 
 #line 417 "scan.l"
 ctrl.ddebug = option_sense;
-#line 3610 "scan.c"
+#line 3606 "scan.c"
 	YY_BREAK
 	case 70:
 YY_RULE_SETUP
 
 #line 418 "scan.l"
 ctrl.spprdflt = ! option_sense;
-#line 3617 "scan.c"
+#line 3613 "scan.c"
 	YY_BREAK
 	case 71:
 YY_RULE_SETUP
 
 #line 419 "scan.l"
 ctrl.useecs = option_sense;
-#line 3624 "scan.c"
+#line 3620 "scan.c"
 	YY_BREAK
 	case 72:
 YY_RULE_SETUP
@@ -3630,7 +3626,7 @@ YY_RULE_SETUP
 			ctrl.useecs = ctrl.usemecs = false;
 			ctrl.use_read = ctrl.fullspd = true;
 			}
-#line 3634 "scan.c"
+#line 3630 "scan.c"
 	YY_BREAK
 	case 73:
 YY_RULE_SETUP
@@ -3640,49 +3636,49 @@ YY_RULE_SETUP
 			ctrl.useecs = ctrl.usemecs = false;
 			ctrl.use_read = ctrl.fulltbl = true;
 			}
-#line 3644 "scan.c"
+#line 3640 "scan.c"
 	YY_BREAK
 	case 74:
 YY_RULE_SETUP
 
 #line 428 "scan.l"
 ctrl.no_yyinput = ! option_sense;
-#line 3651 "scan.c"
+#line 3647 "scan.c"
 	YY_BREAK
 	case 75:
 YY_RULE_SETUP
 
 #line 429 "scan.l"
 ctrl.no_yyinput = ! option_sense;
-#line 3658 "scan.c"
+#line 3654 "scan.c"
 	YY_BREAK
 	case 76:
 YY_RULE_SETUP
 
 #line 430 "scan.l"
 ctrl.interactive = (trit)option_sense;
-#line 3665 "scan.c"
+#line 3661 "scan.c"
 	YY_BREAK
 	case 77:
 YY_RULE_SETUP
 
 #line 431 "scan.l"
 ctrl.lex_compat = option_sense;
-#line 3672 "scan.c"
+#line 3668 "scan.c"
 	YY_BREAK
 	case 78:
 YY_RULE_SETUP
 
 #line 432 "scan.l"
 ctrl.posix_compat = option_sense;
-#line 3679 "scan.c"
+#line 3675 "scan.c"
 	YY_BREAK
 	case 79:
 YY_RULE_SETUP
 
 #line 433 "scan.l"
 ctrl.gen_line_dirs = option_sense;
-#line 3686 "scan.c"
+#line 3682 "scan.c"
 	YY_BREAK
 	case 80:
 YY_RULE_SETUP
@@ -3694,14 +3690,14 @@ YY_RULE_SETUP
 			if (option_sense)
                 		ctrl.do_yywrap = false;
 			}
-#line 3698 "scan.c"
+#line 3694 "scan.c"
 	YY_BREAK
 	case 81:
 YY_RULE_SETUP
 
 #line 440 "scan.l"
 ctrl.usemecs = option_sense;
-#line 3705 "scan.c"
+#line 3701 "scan.c"
 	YY_BREAK
 	case 82:
 YY_RULE_SETUP
@@ -3711,427 +3707,427 @@ YY_RULE_SETUP
 			ctrl.never_interactive = option_sense;
             		ctrl.interactive = (trit)!option_sense;
 			}
-#line 3715 "scan.c"
+#line 3711 "scan.c"
 	YY_BREAK
 	case 83:
 YY_RULE_SETUP
 
 #line 445 "scan.l"
 env.performance_hint += option_sense ? 1 : -1;
-#line 3722 "scan.c"
+#line 3718 "scan.c"
 	YY_BREAK
 	case 84:
 YY_RULE_SETUP
 
 #line 446 "scan.l"
 ctrl.yytext_is_array = ! option_sense;
-#line 3729 "scan.c"
+#line 3725 "scan.c"
 	YY_BREAK
 	case 85:
 YY_RULE_SETUP
 
 #line 447 "scan.l"
 ctrl.use_read = option_sense;
-#line 3736 "scan.c"
+#line 3732 "scan.c"
 	YY_BREAK
 	case 86:
 YY_RULE_SETUP
 
 #line 448 "scan.l"
 ctrl.reentrant = option_sense;
-#line 3743 "scan.c"
+#line 3739 "scan.c"
 	YY_BREAK
 	case 87:
 YY_RULE_SETUP
 
 #line 449 "scan.l"
 ctrl.reject_really_used = option_sense;
-#line 3750 "scan.c"
+#line 3746 "scan.c"
 	YY_BREAK
 	case 88:
 YY_RULE_SETUP
 
 #line 450 "scan.l"
 ctrl.rewrite = option_sense;
-#line 3757 "scan.c"
+#line 3753 "scan.c"
 	YY_BREAK
 	case 89:
 YY_RULE_SETUP
 
 #line 451 "scan.l"
 ctrl.stack_used = option_sense;
-#line 3764 "scan.c"
+#line 3760 "scan.c"
 	YY_BREAK
 	case 90:
 YY_RULE_SETUP
 
 #line 452 "scan.l"
 ctrl.do_stdinit = option_sense;
-#line 3771 "scan.c"
+#line 3767 "scan.c"
 	YY_BREAK
 	case 91:
 YY_RULE_SETUP
 
 #line 453 "scan.l"
 env.use_stdout = option_sense;
-#line 3778 "scan.c"
+#line 3774 "scan.c"
 	YY_BREAK
 	case 92:
 YY_RULE_SETUP
 
 #line 454 "scan.l"
 ctrl.no_unistd = ! option_sense;
-#line 3785 "scan.c"
+#line 3781 "scan.c"
 	YY_BREAK
 	case 93:
 YY_RULE_SETUP
 
 #line 455 "scan.l"
 ctrl.no_yyunput = ! option_sense;
-#line 3792 "scan.c"
+#line 3788 "scan.c"
 	YY_BREAK
 	case 94:
 YY_RULE_SETUP
 
 #line 456 "scan.l"
 ctrl.no_yyunput = ! option_sense;
-#line 3799 "scan.c"
+#line 3795 "scan.c"
 	YY_BREAK
 	case 95:
 YY_RULE_SETUP
 
 #line 457 "scan.l"
 env.printstats = option_sense;
-#line 3806 "scan.c"
+#line 3802 "scan.c"
 	YY_BREAK
 	case 96:
 YY_RULE_SETUP
 
 #line 458 "scan.l"
 env.nowarn = ! option_sense;
-#line 3813 "scan.c"
+#line 3809 "scan.c"
 	YY_BREAK
 	case 97:
 YY_RULE_SETUP
 
 #line 459 "scan.l"
 ctrl.do_yylineno = option_sense;
-#line 3820 "scan.c"
+#line 3816 "scan.c"
 	YY_BREAK
 	case 98:
 YY_RULE_SETUP
 
 #line 460 "scan.l"
 ctrl.yymore_really_used = option_sense;
-#line 3827 "scan.c"
+#line 3823 "scan.c"
 	YY_BREAK
 	case 99:
 YY_RULE_SETUP
 
 #line 461 "scan.l"
 ctrl.do_yywrap = option_sense;
-#line 3834 "scan.c"
+#line 3830 "scan.c"
 	YY_BREAK
 	case 100:
 YY_RULE_SETUP
 
 #line 462 "scan.l"
 ctrl.noyyread = !option_sense;
-#line 3841 "scan.c"
+#line 3837 "scan.c"
 	YY_BREAK
 	case 101:
 YY_RULE_SETUP
 
 #line 464 "scan.l"
 ctrl.no_yypanic = !option_sense;
-#line 3848 "scan.c"
+#line 3844 "scan.c"
 	YY_BREAK
 	case 102:
 YY_RULE_SETUP
 
 #line 466 "scan.l"
 ctrl.no_yy_push_state = ! option_sense;
-#line 3855 "scan.c"
+#line 3851 "scan.c"
 	YY_BREAK
 	case 103:
 YY_RULE_SETUP
 
 #line 467 "scan.l"
 ctrl.no_yy_pop_state = ! option_sense;
-#line 3862 "scan.c"
+#line 3858 "scan.c"
 	YY_BREAK
 	case 104:
 YY_RULE_SETUP
 
 #line 468 "scan.l"
 ctrl.no_yy_top_state = ! option_sense;
-#line 3869 "scan.c"
+#line 3865 "scan.c"
 	YY_BREAK
 	case 105:
 YY_RULE_SETUP
 
 #line 470 "scan.l"
 ctrl.no_yy_scan_buffer = ! option_sense;
-#line 3876 "scan.c"
+#line 3872 "scan.c"
 	YY_BREAK
 	case 106:
 YY_RULE_SETUP
 
 #line 471 "scan.l"
 ctrl.no_yy_scan_bytes = ! option_sense;
-#line 3883 "scan.c"
+#line 3879 "scan.c"
 	YY_BREAK
 	case 107:
 YY_RULE_SETUP
 
 #line 472 "scan.l"
 ctrl.no_yy_scan_string = ! option_sense;
-#line 3890 "scan.c"
+#line 3886 "scan.c"
 	YY_BREAK
 	case 108:
 YY_RULE_SETUP
 
 #line 474 "scan.l"
 ctrl.no_flex_alloc = ! option_sense;
-#line 3897 "scan.c"
+#line 3893 "scan.c"
 	YY_BREAK
 	case 109:
 YY_RULE_SETUP
 
 #line 475 "scan.l"
 ctrl.no_flex_realloc = ! option_sense;
-#line 3904 "scan.c"
+#line 3900 "scan.c"
 	YY_BREAK
 	case 110:
 YY_RULE_SETUP
 
 #line 476 "scan.l"
 ctrl.no_flex_free = ! option_sense;
-#line 3911 "scan.c"
+#line 3907 "scan.c"
 	YY_BREAK
 	case 111:
 YY_RULE_SETUP
 
 #line 478 "scan.l"
 ctrl.no_get_debug = ! option_sense;
-#line 3918 "scan.c"
+#line 3914 "scan.c"
 	YY_BREAK
 	case 112:
 YY_RULE_SETUP
 
 #line 479 "scan.l"
 ctrl.no_set_debug = ! option_sense;
-#line 3925 "scan.c"
+#line 3921 "scan.c"
 	YY_BREAK
 	case 113:
 YY_RULE_SETUP
 
 #line 480 "scan.l"
 ctrl.no_yyget_extra = ! option_sense;
-#line 3932 "scan.c"
+#line 3928 "scan.c"
 	YY_BREAK
 	case 114:
 YY_RULE_SETUP
 
 #line 481 "scan.l"
 ctrl.no_yyset_extra = ! option_sense;
-#line 3939 "scan.c"
+#line 3935 "scan.c"
 	YY_BREAK
 	case 115:
 YY_RULE_SETUP
 
 #line 482 "scan.l"
 ctrl.no_yyget_leng = ! option_sense;
-#line 3946 "scan.c"
+#line 3942 "scan.c"
 	YY_BREAK
 	case 116:
 YY_RULE_SETUP
 
 #line 483 "scan.l"
 ctrl.no_yyget_text = ! option_sense;
-#line 3953 "scan.c"
+#line 3949 "scan.c"
 	YY_BREAK
 	case 117:
 YY_RULE_SETUP
 
 #line 484 "scan.l"
 ctrl.no_yyget_column = ! option_sense;
-#line 3960 "scan.c"
+#line 3956 "scan.c"
 	YY_BREAK
 	case 118:
 YY_RULE_SETUP
 
 #line 485 "scan.l"
 ctrl.no_yyset_column = ! option_sense;
-#line 3967 "scan.c"
+#line 3963 "scan.c"
 	YY_BREAK
 	case 119:
 YY_RULE_SETUP
 
 #line 486 "scan.l"
 ctrl.no_yyget_lineno = ! option_sense;
-#line 3974 "scan.c"
+#line 3970 "scan.c"
 	YY_BREAK
 	case 120:
 YY_RULE_SETUP
 
 #line 487 "scan.l"
 ctrl.no_yyset_lineno = ! option_sense;
-#line 3981 "scan.c"
+#line 3977 "scan.c"
 	YY_BREAK
 	case 121:
 YY_RULE_SETUP
 
 #line 488 "scan.l"
 ctrl.no_yyget_in = ! option_sense;
-#line 3988 "scan.c"
+#line 3984 "scan.c"
 	YY_BREAK
 	case 122:
 YY_RULE_SETUP
 
 #line 489 "scan.l"
 ctrl.no_yyset_in = ! option_sense;
-#line 3995 "scan.c"
+#line 3991 "scan.c"
 	YY_BREAK
 	case 123:
 YY_RULE_SETUP
 
 #line 490 "scan.l"
 ctrl.no_yyget_out = ! option_sense;
-#line 4002 "scan.c"
+#line 3998 "scan.c"
 	YY_BREAK
 	case 124:
 YY_RULE_SETUP
 
 #line 491 "scan.l"
 ctrl.no_yyset_out = ! option_sense;
-#line 4009 "scan.c"
+#line 4005 "scan.c"
 	YY_BREAK
 	case 125:
 YY_RULE_SETUP
 
 #line 492 "scan.l"
 ctrl.no_yyget_lval = ! option_sense;
-#line 4016 "scan.c"
+#line 4012 "scan.c"
 	YY_BREAK
 	case 126:
 YY_RULE_SETUP
 
 #line 493 "scan.l"
 ctrl.no_yyset_lval = ! option_sense;
-#line 4023 "scan.c"
+#line 4019 "scan.c"
 	YY_BREAK
 	case 127:
 YY_RULE_SETUP
 
 #line 494 "scan.l"
 ctrl.no_yyget_lloc = ! option_sense;
-#line 4030 "scan.c"
+#line 4026 "scan.c"
 	YY_BREAK
 	case 128:
 YY_RULE_SETUP
 
 #line 495 "scan.l"
 ctrl.no_yyset_lloc = ! option_sense;
-#line 4037 "scan.c"
+#line 4033 "scan.c"
 	YY_BREAK
 	case 129:
 YY_RULE_SETUP
 
 #line 497 "scan.l"
 return TOK_BUFSIZE;
-#line 4044 "scan.c"
+#line 4040 "scan.c"
 	YY_BREAK
 	case 130:
 YY_RULE_SETUP
 
 #line 498 "scan.l"
 return TOK_EMIT;
-#line 4051 "scan.c"
+#line 4047 "scan.c"
 	YY_BREAK
 	case 131:
 YY_RULE_SETUP
 
 #line 499 "scan.l"
 return TOK_EXTRA_TYPE;
-#line 4058 "scan.c"
+#line 4054 "scan.c"
 	YY_BREAK
 	case 132:
 YY_RULE_SETUP
 
 #line 500 "scan.l"
 return TOK_OUTFILE;
-#line 4065 "scan.c"
+#line 4061 "scan.c"
 	YY_BREAK
 	case 133:
 YY_RULE_SETUP
 
 #line 501 "scan.l"
 return TOK_PREFIX;
-#line 4072 "scan.c"
+#line 4068 "scan.c"
 	YY_BREAK
 	case 134:
 YY_RULE_SETUP
 
 #line 502 "scan.l"
 return TOK_YYCLASS;
-#line 4079 "scan.c"
+#line 4075 "scan.c"
 	YY_BREAK
 	case 135:
 YY_RULE_SETUP
 
 #line 503 "scan.l"
 return TOK_YYLMAX;
-#line 4086 "scan.c"
+#line 4082 "scan.c"
 	YY_BREAK
 	case 136:
 YY_RULE_SETUP
 
 #line 504 "scan.l"
 return TOK_YYDECL;
-#line 4093 "scan.c"
+#line 4089 "scan.c"
 	YY_BREAK
 	case 137:
 YY_RULE_SETUP
 
 #line 505 "scan.l"
 return TOK_YYTERMINATE;
-#line 4100 "scan.c"
+#line 4096 "scan.c"
 	YY_BREAK
 	case 138:
 YY_RULE_SETUP
 
 #line 506 "scan.l"
 return TOK_PREACTION;
-#line 4107 "scan.c"
+#line 4103 "scan.c"
 	YY_BREAK
 	case 139:
 YY_RULE_SETUP
 
 #line 507 "scan.l"
 return TOK_POSTACTION;
-#line 4114 "scan.c"
+#line 4110 "scan.c"
 	YY_BREAK
 	case 140:
 YY_RULE_SETUP
 
 #line 508 "scan.l"
 return TOK_USERINIT;
-#line 4121 "scan.c"
+#line 4117 "scan.c"
 	YY_BREAK
 	case 141:
 YY_RULE_SETUP
 
 #line 509 "scan.l"
 return TOK_HEADER_FILE;
-#line 4128 "scan.c"
+#line 4124 "scan.c"
 	YY_BREAK
 	case 142:
 YY_RULE_SETUP
 
 #line 510 "scan.l"
 return TOK_TABLES_FILE;
-#line 4135 "scan.c"
+#line 4131 "scan.c"
 	YY_BREAK
 	case 143:
 YY_RULE_SETUP
@@ -4142,7 +4138,7 @@ YY_RULE_SETUP
                     if (!tablesext && option_sense)
                         tablesext = true;
                     }
-#line 4146 "scan.c"
+#line 4142 "scan.c"
 	YY_BREAK
 	case 144:
 YY_RULE_SETUP
@@ -4163,7 +4159,7 @@ YY_RULE_SETUP
 			nmstr[yyleng - 2] = '\0';
 			return NAME;
 			}
-#line 4167 "scan.c"
+#line 4163 "scan.c"
 	YY_BREAK
 	case 145:
 YY_RULE_SETUP
@@ -4179,40 +4175,40 @@ YY_RULE_SETUP
 			}
 			BEGIN(RECOVER);
 			}
-#line 4183 "scan.c"
+#line 4179 "scan.c"
 	YY_BREAK
 
-#line 4186 "scan.c"
+#line 4182 "scan.c"
 	case 146:
 /* rule 146 can match eol */
 YY_RULE_SETUP
 
 #line 546 "scan.l"
 ++linenum; BEGIN(INITIAL);
-#line 4193 "scan.c"
+#line 4189 "scan.c"
 	YY_BREAK
 
-#line 4196 "scan.c"
+#line 4192 "scan.c"
 	case 147:
 YY_RULE_SETUP
 
 #line 550 "scan.l"
 ++bracelevel; yyless( 2 );	/* eat only %{ */
-#line 4202 "scan.c"
+#line 4198 "scan.c"
 	YY_BREAK
 	case 148:
 YY_RULE_SETUP
 
 #line 551 "scan.l"
 --bracelevel; yyless( 2 );	/* eat only %} */
-#line 4209 "scan.c"
+#line 4205 "scan.c"
 	YY_BREAK
 	case 149:
 YY_RULE_SETUP
 
 #line 553 "scan.l"
 START_CODEBLOCK(true); /* indented code in prolog */
-#line 4216 "scan.c"
+#line 4212 "scan.c"
 	YY_BREAK
 	case 150:
 YY_RULE_SETUP
@@ -4230,14 +4226,14 @@ YY_RULE_SETUP
             START_CODEBLOCK(true);
         }
     }
-#line 4234 "scan.c"
+#line 4230 "scan.c"
 	YY_BREAK
 	case 151:
 YY_RULE_SETUP
 
 #line 568 "scan.l"
 ACTION_ECHO;
-#line 4241 "scan.c"
+#line 4237 "scan.c"
 	YY_BREAK
 	case 152:
 /* rule 152 can match eol */
@@ -4245,7 +4241,7 @@ YY_RULE_SETUP
 
 #line 569 "scan.l"
 ++linenum; ACTION_ECHO;
-#line 4249 "scan.c"
+#line 4245 "scan.c"
 	YY_BREAK
 	case YY_STATE_EOF(SECT2PROLOG):
 #line 571 "scan.l"
@@ -4254,19 +4250,19 @@ YY_RULE_SETUP
 			sectnum = 0;
 			return YY_NULL; /* to stop the parser */
 			}
-#line 4258 "scan.c"
+#line 4254 "scan.c"
 	YY_BREAK
 
-#line 4261 "scan.c"
+#line 4257 "scan.c"
 
-#line 4263 "scan.c"
+#line 4259 "scan.c"
 	case 153:
 /* rule 153 can match eol */
 YY_RULE_SETUP
 
 #line 579 "scan.l"
 ++linenum; /* allow blank lines in section 2 */
-#line 4270 "scan.c"
+#line 4266 "scan.c"
 	YY_BREAK
 	case 154:
 YY_RULE_SETUP
@@ -4278,7 +4274,7 @@ YY_RULE_SETUP
 			bracelevel = 1;
 			BEGIN(PERCENT_BRACE_ACTION);
 			}
-#line 4282 "scan.c"
+#line 4278 "scan.c"
 	YY_BREAK
 	case 155:
 YY_RULE_SETUP
@@ -4290,21 +4286,21 @@ YY_RULE_SETUP
                             BEGIN(SC);
                         return '<';
                     }
-#line 4294 "scan.c"
+#line 4290 "scan.c"
 	YY_BREAK
 	case 156:
 YY_RULE_SETUP
 
 #line 594 "scan.l"
 return '^';
-#line 4301 "scan.c"
+#line 4297 "scan.c"
 	YY_BREAK
 	case 157:
 YY_RULE_SETUP
 
 #line 595 "scan.l"
 BEGIN(QUOTE); return '"';
-#line 4308 "scan.c"
+#line 4304 "scan.c"
 	YY_BREAK
 	case 158:
 *yy_cp = (yy_hold_char); /* undo effects of setting up yytext */
@@ -4320,7 +4316,7 @@ YY_RULE_SETUP
 			else
 				return BEGIN_REPEAT_FLEX;
 			}
-#line 4324 "scan.c"
+#line 4320 "scan.c"
 	YY_BREAK
 	case 159:
 /* rule 159 can match eol */
@@ -4332,7 +4328,7 @@ YY_RULE_SETUP
 
 #line 603 "scan.l"
 return '$';
-#line 4336 "scan.c"
+#line 4332 "scan.c"
 	YY_BREAK
 	case 160:
 YY_RULE_SETUP
@@ -4349,7 +4345,7 @@ YY_RULE_SETUP
 				return '\n';
 				}
 			}
-#line 4353 "scan.c"
+#line 4349 "scan.c"
 	YY_BREAK
 	case 161:
 /* rule 161 can match eol */
@@ -4369,7 +4365,7 @@ YY_RULE_SETUP
                             return '\n';
                         }
                     }
-#line 4373 "scan.c"
+#line 4369 "scan.c"
 	YY_BREAK
 	case 162:
 YY_RULE_SETUP
@@ -4388,14 +4384,14 @@ YY_RULE_SETUP
                     BEGIN(ACTION);
                 }
 			}
-#line 4392 "scan.c"
+#line 4388 "scan.c"
 	YY_BREAK
 	case 163:
 YY_RULE_SETUP
 
 #line 644 "scan.l"
 /* allow indented rules */ ;
-#line 4399 "scan.c"
+#line 4395 "scan.c"
 	YY_BREAK
 	case 164:
 YY_RULE_SETUP
@@ -4422,7 +4418,7 @@ YY_RULE_SETUP
                     }
             }
 			}
-#line 4426 "scan.c"
+#line 4422 "scan.c"
 	YY_BREAK
 	case 165:
 /* rule 165 can match eol */
@@ -4448,7 +4444,7 @@ YY_RULE_SETUP
                     }
             }
 			}
-#line 4452 "scan.c"
+#line 4448 "scan.c"
 	YY_BREAK
 	case 166:
 	case 167:
@@ -4456,7 +4452,7 @@ YY_RULE_SETUP
 
 #line 689 "scan.l"
 return EOF_OP;
-#line 4460 "scan.c"
+#line 4456 "scan.c"
 	YY_BREAK
 	case 168:
 YY_RULE_SETUP
@@ -4468,14 +4464,14 @@ YY_RULE_SETUP
 			yyterminate(); /* to stop the parser */
 
 			}
-#line 4472 "scan.c"
+#line 4468 "scan.c"
 	YY_BREAK
 	case 169:
 YY_RULE_SETUP
 
 #line 698 "scan.l"
 {
-			int cclval;
+			int cclval = 0; /* winflexbison: = 0, as it is only used under if (0) and MSVC warns C4101 */
 
 			if(yyleng < MAXLINE)
         		 {
@@ -4515,27 +4511,27 @@ YY_RULE_SETUP
 				return '[';
 				}
 			}
-#line 4519 "scan.c"
+#line 4515 "scan.c"
 	YY_BREAK
 	case 170:
 YY_RULE_SETUP
 
 #line 739 "scan.l"
 return CCL_OP_DIFF;
-#line 4526 "scan.c"
+#line 4522 "scan.c"
 	YY_BREAK
 	case 171:
 YY_RULE_SETUP
 
 #line 740 "scan.l"
 return CCL_OP_UNION;
-#line 4533 "scan.c"
+#line 4529 "scan.c"
 	YY_BREAK
 /* Check for :space: at the end of the rule so we don't
      * wrap the expanded regex in '(' ')' -- breaking trailing
      * context.
      */
-#line 4539 "scan.c"
+#line 4535 "scan.c"
 	case 172:
 /* rule 172 can match eol */
 YY_RULE_SETUP
@@ -4588,7 +4584,7 @@ nmstr[yyleng - 2 - end_is_ws] = '\0';  /* chop trailing brace */
 					}
 				}
 			}
-#line 4592 "scan.c"
+#line 4588 "scan.c"
 	YY_BREAK
 	case 173:
 YY_RULE_SETUP
@@ -4603,7 +4599,7 @@ YY_RULE_SETUP
                         return '/';
                     }
                 }
-#line 4607 "scan.c"
+#line 4603 "scan.c"
 	YY_BREAK
 	case 174:
 YY_RULE_SETUP
@@ -4619,7 +4615,7 @@ YY_RULE_SETUP
                     else
                         yy_push_state(EXTENDED_COMMENT);
                 }
-#line 4623 "scan.c"
+#line 4619 "scan.c"
 	YY_BREAK
 	case 175:
 YY_RULE_SETUP
@@ -4634,14 +4630,14 @@ YY_RULE_SETUP
                         BEGIN(GROUP_WITH_PARAMS);
                     return '(';
                 }
-#line 4638 "scan.c"
+#line 4634 "scan.c"
 	YY_BREAK
 	case 176:
 YY_RULE_SETUP
 
 #line 824 "scan.l"
 sf_push(); return '(';
-#line 4645 "scan.c"
+#line 4641 "scan.c"
 	YY_BREAK
 	case 177:
 YY_RULE_SETUP
@@ -4654,47 +4650,47 @@ YY_RULE_SETUP
                     } else
                         synerr(_("unbalanced parenthesis"));
                 }
-#line 4658 "scan.c"
+#line 4654 "scan.c"
 	YY_BREAK
 	case 178:
 YY_RULE_SETUP
 
 #line 833 "scan.l"
 return (unsigned char) yytext[0];
-#line 4665 "scan.c"
+#line 4661 "scan.c"
 	YY_BREAK
 	case 179:
 YY_RULE_SETUP
 
 #line 834 "scan.l"
 RETURNCHAR;
-#line 4672 "scan.c"
+#line 4668 "scan.c"
 	YY_BREAK
 
-#line 4675 "scan.c"
+#line 4671 "scan.c"
 
-#line 4677 "scan.c"
+#line 4673 "scan.c"
 	case 180:
 /* rule 180 can match eol */
 YY_RULE_SETUP
 
 #line 839 "scan.l"
 ++linenum;	/* Allow blank lines & continuations */
-#line 4684 "scan.c"
+#line 4680 "scan.c"
 	YY_BREAK
 	case 181:
 YY_RULE_SETUP
 
 #line 840 "scan.l"
 return (unsigned char) yytext[0];
-#line 4691 "scan.c"
+#line 4687 "scan.c"
 	YY_BREAK
 	case 182:
 YY_RULE_SETUP
 
 #line 841 "scan.l"
 BEGIN(SECT2); return '>';
-#line 4698 "scan.c"
+#line 4694 "scan.c"
 	YY_BREAK
 	case 183:
 *yy_cp = (yy_hold_char); /* undo effects of setting up yytext */
@@ -4704,14 +4700,14 @@ YY_RULE_SETUP
 
 #line 842 "scan.l"
 BEGIN(CARETISBOL); return '>';
-#line 4708 "scan.c"
+#line 4704 "scan.c"
 	YY_BREAK
 	case 184:
 YY_RULE_SETUP
 
 #line 843 "scan.l"
 RETURNNAME;
-#line 4715 "scan.c"
+#line 4711 "scan.c"
 	YY_BREAK
 	case 185:
 YY_RULE_SETUP
@@ -4725,32 +4721,32 @@ YY_RULE_SETUP
 			format_synerr( _( "bad <start condition>: %s" ),
 				yytext );
 			}
-#line 4729 "scan.c"
+#line 4725 "scan.c"
 	YY_BREAK
 
-#line 4732 "scan.c"
+#line 4728 "scan.c"
 	case 186:
 YY_RULE_SETUP
 
 #line 854 "scan.l"
 BEGIN(SECT2); return '^';
-#line 4738 "scan.c"
+#line 4734 "scan.c"
 	YY_BREAK
 
-#line 4741 "scan.c"
+#line 4737 "scan.c"
 	case 187:
 YY_RULE_SETUP
 
 #line 858 "scan.l"
 RETURNCHAR;
-#line 4747 "scan.c"
+#line 4743 "scan.c"
 	YY_BREAK
 	case 188:
 YY_RULE_SETUP
 
 #line 859 "scan.l"
 BEGIN(SECT2); return '"';
-#line 4754 "scan.c"
+#line 4750 "scan.c"
 	YY_BREAK
 	case 189:
 /* rule 189 can match eol */
@@ -4763,83 +4759,83 @@ YY_RULE_SETUP
 			++linenum;
 			return '"';
 			}
-#line 4767 "scan.c"
+#line 4763 "scan.c"
 	YY_BREAK
 
-#line 4770 "scan.c"
+#line 4766 "scan.c"
 
-#line 4772 "scan.c"
+#line 4768 "scan.c"
 	case 190:
 YY_RULE_SETUP
 
 #line 870 "scan.l"
 BEGIN(SECT2);
-#line 4778 "scan.c"
+#line 4774 "scan.c"
 	YY_BREAK
 	case 191:
 YY_RULE_SETUP
 
 #line 871 "scan.l"
 BEGIN(GROUP_MINUS_PARAMS);
-#line 4785 "scan.c"
+#line 4781 "scan.c"
 	YY_BREAK
 	case 192:
 YY_RULE_SETUP
 
 #line 872 "scan.l"
 sf_set_case_ins(1);
-#line 4792 "scan.c"
+#line 4788 "scan.c"
 	YY_BREAK
 	case 193:
 YY_RULE_SETUP
 
 #line 873 "scan.l"
 sf_set_dot_all(1);
-#line 4799 "scan.c"
+#line 4795 "scan.c"
 	YY_BREAK
 	case 194:
 YY_RULE_SETUP
 
 #line 874 "scan.l"
 sf_set_skip_ws(1);
-#line 4806 "scan.c"
+#line 4802 "scan.c"
 	YY_BREAK
 
-#line 4809 "scan.c"
+#line 4805 "scan.c"
 
-#line 4811 "scan.c"
+#line 4807 "scan.c"
 	case 195:
 YY_RULE_SETUP
 
 #line 877 "scan.l"
 BEGIN(SECT2);
-#line 4817 "scan.c"
+#line 4813 "scan.c"
 	YY_BREAK
 	case 196:
 YY_RULE_SETUP
 
 #line 878 "scan.l"
 sf_set_case_ins(0);
-#line 4824 "scan.c"
+#line 4820 "scan.c"
 	YY_BREAK
 	case 197:
 YY_RULE_SETUP
 
 #line 879 "scan.l"
 sf_set_dot_all(0);
-#line 4831 "scan.c"
+#line 4827 "scan.c"
 	YY_BREAK
 	case 198:
 YY_RULE_SETUP
 
 #line 880 "scan.l"
 sf_set_skip_ws(0);
-#line 4838 "scan.c"
+#line 4834 "scan.c"
 	YY_BREAK
 
-#line 4841 "scan.c"
+#line 4837 "scan.c"
 
-#line 4843 "scan.c"
+#line 4839 "scan.c"
 	case 199:
 *yy_cp = (yy_hold_char); /* undo effects of setting up yytext */
 (yy_c_buf_p) = yy_cp = yy_bp + 1;
@@ -4848,7 +4844,7 @@ YY_RULE_SETUP
 
 #line 884 "scan.l"
 BEGIN(CCL); return '^';
-#line 4852 "scan.c"
+#line 4848 "scan.c"
 	YY_BREAK
 	case 200:
 *yy_cp = (yy_hold_char); /* undo effects of setting up yytext */
@@ -4858,19 +4854,19 @@ YY_RULE_SETUP
 
 #line 885 "scan.l"
 return '^';
-#line 4862 "scan.c"
+#line 4858 "scan.c"
 	YY_BREAK
 	case 201:
 YY_RULE_SETUP
 
 #line 886 "scan.l"
 BEGIN(CCL); RETURNCHAR;
-#line 4869 "scan.c"
+#line 4865 "scan.c"
 	YY_BREAK
 
-#line 4872 "scan.c"
+#line 4868 "scan.c"
 
-#line 4874 "scan.c"
+#line 4870 "scan.c"
 	case 202:
 *yy_cp = (yy_hold_char); /* undo effects of setting up yytext */
 (yy_c_buf_p) = yy_cp = yy_bp + 1;
@@ -4879,21 +4875,21 @@ YY_RULE_SETUP
 
 #line 890 "scan.l"
 return '-';
-#line 4883 "scan.c"
+#line 4879 "scan.c"
 	YY_BREAK
 	case 203:
 YY_RULE_SETUP
 
 #line 891 "scan.l"
 RETURNCHAR;
-#line 4890 "scan.c"
+#line 4886 "scan.c"
 	YY_BREAK
 	case 204:
 YY_RULE_SETUP
 
 #line 892 "scan.l"
 BEGIN(SECT2); return ']';
-#line 4897 "scan.c"
+#line 4893 "scan.c"
 	YY_BREAK
 	case 205:
 /* rule 205 can match eol */
@@ -4905,179 +4901,179 @@ YY_RULE_SETUP
 			BEGIN(SECT2);
 			return ']';
 			}
-#line 4909 "scan.c"
+#line 4905 "scan.c"
 	YY_BREAK
 
-#line 4912 "scan.c"
+#line 4908 "scan.c"
 
-#line 4914 "scan.c"
+#line 4910 "scan.c"
 	case 206:
 YY_RULE_SETUP
 
 #line 901 "scan.l"
 BEGIN(CCL); return CCE_ALNUM;
-#line 4920 "scan.c"
+#line 4916 "scan.c"
 	YY_BREAK
 	case 207:
 YY_RULE_SETUP
 
 #line 902 "scan.l"
 BEGIN(CCL); return CCE_ALPHA;
-#line 4927 "scan.c"
+#line 4923 "scan.c"
 	YY_BREAK
 	case 208:
 YY_RULE_SETUP
 
 #line 903 "scan.l"
 BEGIN(CCL); return CCE_BLANK;
-#line 4934 "scan.c"
+#line 4930 "scan.c"
 	YY_BREAK
 	case 209:
 YY_RULE_SETUP
 
 #line 904 "scan.l"
 BEGIN(CCL); return CCE_CNTRL;
-#line 4941 "scan.c"
+#line 4937 "scan.c"
 	YY_BREAK
 	case 210:
 YY_RULE_SETUP
 
 #line 905 "scan.l"
 BEGIN(CCL); return CCE_DIGIT;
-#line 4948 "scan.c"
+#line 4944 "scan.c"
 	YY_BREAK
 	case 211:
 YY_RULE_SETUP
 
 #line 906 "scan.l"
 BEGIN(CCL); return CCE_GRAPH;
-#line 4955 "scan.c"
+#line 4951 "scan.c"
 	YY_BREAK
 	case 212:
 YY_RULE_SETUP
 
 #line 907 "scan.l"
 BEGIN(CCL); return CCE_LOWER;
-#line 4962 "scan.c"
+#line 4958 "scan.c"
 	YY_BREAK
 	case 213:
 YY_RULE_SETUP
 
 #line 908 "scan.l"
 BEGIN(CCL); return CCE_PRINT;
-#line 4969 "scan.c"
+#line 4965 "scan.c"
 	YY_BREAK
 	case 214:
 YY_RULE_SETUP
 
 #line 909 "scan.l"
 BEGIN(CCL); return CCE_PUNCT;
-#line 4976 "scan.c"
+#line 4972 "scan.c"
 	YY_BREAK
 	case 215:
 YY_RULE_SETUP
 
 #line 910 "scan.l"
 BEGIN(CCL); return CCE_SPACE;
-#line 4983 "scan.c"
+#line 4979 "scan.c"
 	YY_BREAK
 	case 216:
 YY_RULE_SETUP
 
 #line 911 "scan.l"
 BEGIN(CCL); return CCE_UPPER;
-#line 4990 "scan.c"
+#line 4986 "scan.c"
 	YY_BREAK
 	case 217:
 YY_RULE_SETUP
 
 #line 912 "scan.l"
 BEGIN(CCL); return CCE_XDIGIT;
-#line 4997 "scan.c"
+#line 4993 "scan.c"
 	YY_BREAK
 	case 218:
 YY_RULE_SETUP
 
 #line 914 "scan.l"
 BEGIN(CCL); return CCE_NEG_ALNUM;
-#line 5004 "scan.c"
+#line 5000 "scan.c"
 	YY_BREAK
 	case 219:
 YY_RULE_SETUP
 
 #line 915 "scan.l"
 BEGIN(CCL); return CCE_NEG_ALPHA;
-#line 5011 "scan.c"
+#line 5007 "scan.c"
 	YY_BREAK
 	case 220:
 YY_RULE_SETUP
 
 #line 916 "scan.l"
 BEGIN(CCL); return CCE_NEG_BLANK;
-#line 5018 "scan.c"
+#line 5014 "scan.c"
 	YY_BREAK
 	case 221:
 YY_RULE_SETUP
 
 #line 917 "scan.l"
 BEGIN(CCL); return CCE_NEG_CNTRL;
-#line 5025 "scan.c"
+#line 5021 "scan.c"
 	YY_BREAK
 	case 222:
 YY_RULE_SETUP
 
 #line 918 "scan.l"
 BEGIN(CCL); return CCE_NEG_DIGIT;
-#line 5032 "scan.c"
+#line 5028 "scan.c"
 	YY_BREAK
 	case 223:
 YY_RULE_SETUP
 
 #line 919 "scan.l"
 BEGIN(CCL); return CCE_NEG_GRAPH;
-#line 5039 "scan.c"
+#line 5035 "scan.c"
 	YY_BREAK
 	case 224:
 YY_RULE_SETUP
 
 #line 920 "scan.l"
 BEGIN(CCL); return CCE_NEG_LOWER;
-#line 5046 "scan.c"
+#line 5042 "scan.c"
 	YY_BREAK
 	case 225:
 YY_RULE_SETUP
 
 #line 921 "scan.l"
 BEGIN(CCL); return CCE_NEG_PRINT;
-#line 5053 "scan.c"
+#line 5049 "scan.c"
 	YY_BREAK
 	case 226:
 YY_RULE_SETUP
 
 #line 922 "scan.l"
 BEGIN(CCL); return CCE_NEG_PUNCT;
-#line 5060 "scan.c"
+#line 5056 "scan.c"
 	YY_BREAK
 	case 227:
 YY_RULE_SETUP
 
 #line 923 "scan.l"
 BEGIN(CCL); return CCE_NEG_SPACE;
-#line 5067 "scan.c"
+#line 5063 "scan.c"
 	YY_BREAK
 	case 228:
 YY_RULE_SETUP
 
 #line 924 "scan.l"
 BEGIN(CCL); return CCE_NEG_UPPER;
-#line 5074 "scan.c"
+#line 5070 "scan.c"
 	YY_BREAK
 	case 229:
 YY_RULE_SETUP
 
 #line 925 "scan.l"
 BEGIN(CCL); return CCE_NEG_XDIGIT;
-#line 5081 "scan.c"
+#line 5077 "scan.c"
 	YY_BREAK
 	case 230:
 YY_RULE_SETUP
@@ -5089,12 +5085,12 @@ YY_RULE_SETUP
 					yytext );
 			BEGIN(CCL); return CCE_ALNUM;
 			}
-#line 5093 "scan.c"
+#line 5089 "scan.c"
 	YY_BREAK
 
-#line 5096 "scan.c"
+#line 5092 "scan.c"
 
-#line 5098 "scan.c"
+#line 5094 "scan.c"
 	case 231:
 YY_RULE_SETUP
 
@@ -5103,14 +5099,14 @@ YY_RULE_SETUP
 			yylval = myctoi( yytext );
 			return NUMBER;
 			}
-#line 5107 "scan.c"
+#line 5103 "scan.c"
 	YY_BREAK
 	case 232:
 YY_RULE_SETUP
 
 #line 940 "scan.l"
 return ',';
-#line 5114 "scan.c"
+#line 5110 "scan.c"
 	YY_BREAK
 	case 233:
 YY_RULE_SETUP
@@ -5123,7 +5119,7 @@ YY_RULE_SETUP
 			else
 				return END_REPEAT_FLEX;
 			}
-#line 5127 "scan.c"
+#line 5123 "scan.c"
 	YY_BREAK
 	case 234:
 YY_RULE_SETUP
@@ -5134,7 +5130,7 @@ YY_RULE_SETUP
 			BEGIN(SECT2);
 			return '}';
 			}
-#line 5138 "scan.c"
+#line 5134 "scan.c"
 	YY_BREAK
 	case 235:
 /* rule 235 can match eol */
@@ -5147,28 +5143,28 @@ YY_RULE_SETUP
 			++linenum;
 			return '}';
 			}
-#line 5151 "scan.c"
+#line 5147 "scan.c"
 	YY_BREAK
 
-#line 5154 "scan.c"
+#line 5150 "scan.c"
 
-#line 5156 "scan.c"
+#line 5152 "scan.c"
 	case 236:
 YY_RULE_SETUP
 
 #line 965 "scan.l"
 bracelevel = 0;
-#line 5162 "scan.c"
+#line 5158 "scan.c"
 	YY_BREAK
 	case 237:
 YY_RULE_SETUP
 
 #line 967 "scan.l"
 ACTION_ECHO; yy_push_state( CODE_COMMENT );
-#line 5169 "scan.c"
+#line 5165 "scan.c"
 	YY_BREAK
 
-#line 5172 "scan.c"
+#line 5168 "scan.c"
 	case 238:
 YY_RULE_SETUP
 
@@ -5177,7 +5173,7 @@ YY_RULE_SETUP
 			ACTION_ECHO;
 			CHECK_REJECT(yytext);
         }
-#line 5181 "scan.c"
+#line 5177 "scan.c"
 	YY_BREAK
 	case 239:
 YY_RULE_SETUP
@@ -5187,7 +5183,7 @@ YY_RULE_SETUP
 			add_action("]""]M4_HOOK_REJECT[""[");
 			CHECK_YYREJECT(yytext);
         }
-#line 5191 "scan.c"
+#line 5187 "scan.c"
 	YY_BREAK
 	case 240:
 YY_RULE_SETUP
@@ -5200,16 +5196,16 @@ YY_RULE_SETUP
 			else
 				ACTION_ECHO;
         }
-#line 5204 "scan.c"
+#line 5200 "scan.c"
 	YY_BREAK
 
-#line 5207 "scan.c"
+#line 5203 "scan.c"
 	case 241:
 YY_RULE_SETUP
 
 #line 987 "scan.l"
 ACTION_ECHO;
-#line 5213 "scan.c"
+#line 5209 "scan.c"
 	YY_BREAK
 	case 242:
 /* rule 242 can match eol */
@@ -5226,27 +5222,27 @@ YY_RULE_SETUP
             BEGIN(SECT2);
         }
     }
-#line 5230 "scan.c"
+#line 5226 "scan.c"
 	YY_BREAK
 
-#line 5233 "scan.c"
+#line 5229 "scan.c"
 /* yyreject and yymore() are checked for above, in PERCENT_BRACE_ACTION */
-#line 5235 "scan.c"
+#line 5231 "scan.c"
 
-#line 5237 "scan.c"
+#line 5233 "scan.c"
 	case 243:
 YY_RULE_SETUP
 
 #line 1003 "scan.l"
 ACTION_ECHO; ++bracelevel;
-#line 5243 "scan.c"
+#line 5239 "scan.c"
 	YY_BREAK
 	case 244:
 YY_RULE_SETUP
 
 #line 1004 "scan.l"
 ACTION_ECHO; --bracelevel;
-#line 5250 "scan.c"
+#line 5246 "scan.c"
 	YY_BREAK
 	case 245:
 YY_RULE_SETUP
@@ -5261,7 +5257,7 @@ YY_RULE_SETUP
 				add_action(call);
 			free(call);
 	}
-#line 5265 "scan.c"
+#line 5261 "scan.c"
 	YY_BREAK
 	case 246:
 YY_RULE_SETUP
@@ -5273,7 +5269,7 @@ YY_RULE_SETUP
 			else
 				legacy_call(yytext);
 	}
-#line 5277 "scan.c"
+#line 5273 "scan.c"
 	YY_BREAK
 	case 247:
 /* rule 247 can match eol */
@@ -5293,7 +5289,7 @@ YY_RULE_SETUP
 			else
 				ACTION_ECHO;
 	}
-#line 5297 "scan.c"
+#line 5293 "scan.c"
 	YY_BREAK
 	case 248:
 YY_RULE_SETUP
@@ -5308,7 +5304,7 @@ YY_RULE_SETUP
 				legacy_call(call);
 			free(call);
 	}
-#line 5312 "scan.c"
+#line 5308 "scan.c"
 	YY_BREAK
 	case 249:
 YY_RULE_SETUP
@@ -5322,7 +5318,7 @@ YY_RULE_SETUP
 			add_action("[""[");
 			free(call);
 	}
-#line 5326 "scan.c"
+#line 5322 "scan.c"
 	YY_BREAK
 	case 250:
 /* rule 250 can match eol */
@@ -5339,7 +5335,7 @@ YY_RULE_SETUP
 			else
 				ACTION_ECHO;
 	}
-#line 5343 "scan.c"
+#line 5339 "scan.c"
 	YY_BREAK
 	case 251:
 /* rule 251 can match eol */
@@ -5356,42 +5352,42 @@ YY_RULE_SETUP
 			else
 				ACTION_ECHO;
 	}
-#line 5360 "scan.c"
+#line 5356 "scan.c"
 	YY_BREAK
 	case 252:
 YY_RULE_SETUP
 
 #line 1058 "scan.l"
 ACTION_ECHO;
-#line 5367 "scan.c"
+#line 5363 "scan.c"
 	YY_BREAK
 	case 253:
 YY_RULE_SETUP
 
 #line 1059 "scan.l"
 ACTION_ECHO;
-#line 5374 "scan.c"
+#line 5370 "scan.c"
 	YY_BREAK
 	case 254:
 YY_RULE_SETUP
 
 #line 1060 "scan.l"
 ACTION_ECHO; /* character constant */
-#line 5381 "scan.c"
+#line 5377 "scan.c"
 	YY_BREAK
 	case 255:
 YY_RULE_SETUP
 
 #line 1061 "scan.l"
 ACTION_ECHO; BEGIN(CHARACTER_CONSTANT);
-#line 5388 "scan.c"
+#line 5384 "scan.c"
 	YY_BREAK
 	case 256:
 YY_RULE_SETUP
 
 #line 1062 "scan.l"
 ACTION_ECHO; BEGIN(ACTION_STRING);
-#line 5395 "scan.c"
+#line 5391 "scan.c"
 	YY_BREAK
 	case 257:
 /* rule 257 can match eol */
@@ -5408,62 +5404,62 @@ YY_RULE_SETUP
                    BEGIN(SECT2);
                 }
              }
-#line 5412 "scan.c"
+#line 5408 "scan.c"
 	YY_BREAK
 	case 258:
 YY_RULE_SETUP
 
 #line 1073 "scan.l"
 ACTION_ECHO;
-#line 5419 "scan.c"
+#line 5415 "scan.c"
 	YY_BREAK
 
-#line 5422 "scan.c"
+#line 5418 "scan.c"
 
-#line 5424 "scan.c"
+#line 5420 "scan.c"
 	case 259:
 YY_RULE_SETUP
 
 #line 1077 "scan.l"
 ACTION_ECHO;
-#line 5430 "scan.c"
+#line 5426 "scan.c"
 	YY_BREAK
 	case 260:
 YY_RULE_SETUP
 
 #line 1078 "scan.l"
 ACTION_ECHO; BEGIN(ACTION);
-#line 5437 "scan.c"
+#line 5433 "scan.c"
 	YY_BREAK
 
-#line 5440 "scan.c"
+#line 5436 "scan.c"
 
-#line 5442 "scan.c"
+#line 5438 "scan.c"
 	case 261:
 YY_RULE_SETUP
 
 #line 1081 "scan.l"
 ACTION_ECHO;
-#line 5448 "scan.c"
+#line 5444 "scan.c"
 	YY_BREAK
 	case 262:
 YY_RULE_SETUP
 
 #line 1082 "scan.l"
 ACTION_ECHO; BEGIN(ACTION);
-#line 5455 "scan.c"
+#line 5451 "scan.c"
 	YY_BREAK
 
-#line 5458 "scan.c"
+#line 5454 "scan.c"
 
-#line 5460 "scan.c"
+#line 5456 "scan.c"
 	case 263:
 /* rule 263 can match eol */
 YY_RULE_SETUP
 
 #line 1085 "scan.l"
 ACTION_ECHO;
-#line 5467 "scan.c"
+#line 5463 "scan.c"
 	YY_BREAK
 	case 264:
 /* rule 264 can match eol */
@@ -5471,7 +5467,7 @@ YY_RULE_SETUP
 
 #line 1086 "scan.l"
 ACTION_ECHO;
-#line 5475 "scan.c"
+#line 5471 "scan.c"
 	YY_BREAK
 	case 265:
 /* rule 265 can match eol */
@@ -5479,17 +5475,17 @@ YY_RULE_SETUP
 
 #line 1087 "scan.l"
 ++linenum; ACTION_ECHO; if (bracelevel <= 0) { BEGIN(SECT2); } else { BEGIN(ACTION); }
-#line 5483 "scan.c"
+#line 5479 "scan.c"
 	YY_BREAK
 	case 266:
 YY_RULE_SETUP
 
 #line 1088 "scan.l"
 ACTION_ECHO;
-#line 5490 "scan.c"
+#line 5486 "scan.c"
 	YY_BREAK
 
-#line 5493 "scan.c"
+#line 5489 "scan.c"
 	case YY_STATE_EOF(COMMENT):
 	case YY_STATE_EOF(CODE_COMMENT):
 	case YY_STATE_EOF(COMMENT_DISCARD):
@@ -5501,7 +5497,7 @@ ACTION_ECHO;
 			synerr( _( "EOF encountered inside an action" ) );
 			yyterminate();
 			}
-#line 5505 "scan.c"
+#line 5501 "scan.c"
 	YY_BREAK
 	case YY_STATE_EOF(EXTENDED_COMMENT):
 	case YY_STATE_EOF(GROUP_WITH_PARAMS):
@@ -5511,7 +5507,7 @@ ACTION_ECHO;
 			synerr( _( "EOF encountered inside pattern" ) );
 			yyterminate();
 			}
-#line 5515 "scan.c"
+#line 5511 "scan.c"
 	YY_BREAK
 	case 267:
 YY_RULE_SETUP
@@ -5525,23 +5521,23 @@ YY_RULE_SETUP
 
 			return CHAR;
 			}
-#line 5529 "scan.c"
+#line 5525 "scan.c"
 	YY_BREAK
 
-#line 5532 "scan.c"
+#line 5528 "scan.c"
 	case 268:
 YY_RULE_SETUP
 
 #line 1111 "scan.l"
 fputs(escaped_qstart, yyout);
-#line 5538 "scan.c"
+#line 5534 "scan.c"
 	YY_BREAK
 	case 269:
 YY_RULE_SETUP
 
 #line 1112 "scan.l"
 fputs(escaped_qend, yyout);
-#line 5545 "scan.c"
+#line 5541 "scan.c"
 	YY_BREAK
 	case 270:
 /* rule 270 can match eol */
@@ -5549,14 +5545,14 @@ YY_RULE_SETUP
 
 #line 1113 "scan.l"
 ECHO;
-#line 5553 "scan.c"
+#line 5549 "scan.c"
 	YY_BREAK
 	case 271:
 YY_RULE_SETUP
 
 #line 1114 "scan.l"
 ECHO;
-#line 5560 "scan.c"
+#line 5556 "scan.c"
 	YY_BREAK
 	case YY_STATE_EOF(SECT3):
 #line 1115 "scan.l"
@@ -5564,25 +5560,25 @@ ECHO;
         sectnum = 0;
         yyterminate();
     }
-#line 5568 "scan.c"
+#line 5564 "scan.c"
 	YY_BREAK
 
-#line 5571 "scan.c"
+#line 5567 "scan.c"
 
-#line 5573 "scan.c"
+#line 5569 "scan.c"
 	case 272:
 YY_RULE_SETUP
 
 #line 1121 "scan.l"
 fprintf(yyout, "[""[%s]""]", escaped_qstart);
-#line 5579 "scan.c"
+#line 5575 "scan.c"
 	YY_BREAK
 	case 273:
 YY_RULE_SETUP
 
 #line 1122 "scan.l"
 fprintf(yyout, "[""[%s]""]", escaped_qend);
-#line 5586 "scan.c"
+#line 5582 "scan.c"
 	YY_BREAK
 	case 274:
 /* rule 274 can match eol */
@@ -5590,14 +5586,14 @@ YY_RULE_SETUP
 
 #line 1123 "scan.l"
 ECHO;
-#line 5594 "scan.c"
+#line 5590 "scan.c"
 	YY_BREAK
 	case 275:
 YY_RULE_SETUP
 
 #line 1124 "scan.l"
 ECHO;
-#line 5601 "scan.c"
+#line 5597 "scan.c"
 	YY_BREAK
 	case YY_STATE_EOF(SECT3_NOESCAPE):
 #line 1125 "scan.l"
@@ -5605,17 +5601,17 @@ ECHO;
        sectnum = 0;
        yyterminate();
     }
-#line 5609 "scan.c"
+#line 5605 "scan.c"
 	YY_BREAK
 
-#line 5612 "scan.c"
+#line 5608 "scan.c"
 	case 276:
 /* rule 276 can match eol */
 YY_RULE_SETUP
 
 #line 1130 "scan.l"
 format_synerr( _( "unexpected character: %s" ), yytext );
-#line 5619 "scan.c"
+#line 5615 "scan.c"
 	YY_BREAK
 	case 277:
 /* rule 277 can match eol */
@@ -5623,7 +5619,7 @@ YY_RULE_SETUP
 
 YY_FATAL_ERROR("flex scanner jammed");
 	YY_BREAK
-#line 5627 "scan.c"
+#line 5623 "scan.c"
 	case YY_STATE_EOF(INITIAL):
 
 	;
