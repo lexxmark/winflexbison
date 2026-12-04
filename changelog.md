@@ -7,6 +7,7 @@
 ### unreleased
   * upgraded win_flex to flex 2.7.16 (#110)
   * win_flex --emit=c99 scanners now build with MSVC; --wincompat works for them too
+  * fixed MSVC warnings in scanners made with -f/-F (with --wincompat), yymore() and --emit=c99
   * FLEX_TMP_DIR is gone: it has done nothing since 2.5.25, and temporary files go to TMP
   * fixed win_bison --html crashing when xsltproc is on PATH
 

@@ -27,7 +27,7 @@ if(POWERSHELL_EXE)
     add_test(NAME winflexbison.flex_parallel
         COMMAND ${POWERSHELL_EXE} -NoProfile -ExecutionPolicy Bypass -File "${RUN_PARALLEL}"
             -Tool       $<TARGET_FILE:win_flex>
-            -Grammar    "${CMAKE_CURRENT_SOURCE_DIR}/../flex/cases/basic_nr.l"
+            -Grammar    "${CMAKE_CURRENT_SOURCE_DIR}/../flex/ruleset/basic_nr.l"
             -ToolArgs   "--header-file=out.h"
             -Jobs 4 -Iterations 10)
 
@@ -37,8 +37,10 @@ if(POWERSHELL_EXE)
             -Grammar "${CMAKE_CURRENT_SOURCE_DIR}/../bison/cases/calc.y"
             -Jobs 4 -Iterations 10)
 
+    # They count the files in %TEMP% before and after, so any other test
+    # running at the same time (ctest -j) can make them see a "leak".
     set_tests_properties(winflexbison.flex_parallel winflexbison.bison_parallel
-        PROPERTIES LABELS "winflexbison")
+        PROPERTIES LABELS "winflexbison" RUN_SERIAL TRUE)
 else()
     message(STATUS "PowerShell not found; skipping winflexbison resistance tests")
 endif()
@@ -58,7 +60,7 @@ foreach(tool bison flex)
         set(_fixture "${CMAKE_CURRENT_SOURCE_DIR}/../bison/cases/calc.y")
     else()
         set(_exe win_flex)
-        set(_fixture "${CMAKE_CURRENT_SOURCE_DIR}/../flex/cases/basic_nr.l")
+        set(_fixture "${CMAKE_CURRENT_SOURCE_DIR}/../flex/ruleset/basic_nr.l")
     endif()
 
     add_test(NAME winflexbison.${tool}_via_symlink
@@ -88,7 +90,7 @@ foreach(tool bison flex)
         set(_crlf_arg "-DFIXTURE_CRLF=${CMAKE_CURRENT_SOURCE_DIR}/cases/crlf_input.y")
     else()
         set(_exe win_flex)
-        set(_fixture "${CMAKE_CURRENT_SOURCE_DIR}/../flex/cases/basic_nr.l")
+        set(_fixture "${CMAKE_CURRENT_SOURCE_DIR}/../flex/ruleset/basic_nr.l")
     endif()
 
     add_test(NAME winflexbison.${tool}_output_is_lf

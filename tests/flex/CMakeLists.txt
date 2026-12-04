@@ -1,228 +1,494 @@
-# Flex test suite (adapted from upstream flex tests, kept version-matched with
-# the vendored flex under flex/src). See docs/specs/03-test-adoption/spec.md.
+# Flex test suite, adapted from upstream flex 2.7.16's tests/ and kept
+# version-matched with the vendored flex under flex/src. See
+# docs/specs/03-test-adoption/spec.md.
 #
-# Phase 1: single-file, C, exit-code "simple" tests. For each case we generate
-# the scanner with the just-built win_flex, compile it, and run it under CTest
-# feeding the matching .txt on stdin; pass == exit 0 (upstream's own criterion).
-# win_flex needs no external m4, so scanners are generated at build time and no
-# generated .c is committed.
-
-set(FLEX_CASES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cases")
-set(FLEX_RUNNER    "${CMAKE_CURRENT_SOURCE_DIR}/run_scanner_test.cmake")
-
-set(FLEX_SIMPLE_TESTS
-    alloc_extra
-    array_nr
-    array_r
-    basic_nr
-    basic_r
-    ccl
-    debug_nr
-    debug_r
-    extended
-    mem_nr
-    mem_r
-    posix
-    prefix_nr
-    prefix_r
-    quote_in_comment
-    quotes
-    string_nr
-    string_r
-    yyextra)
-
-foreach(name ${FLEX_SIMPLE_TESTS})
-    set(src "${FLEX_CASES_DIR}/${name}.l")
-    set(gen "${CMAKE_CURRENT_BINARY_DIR}/${name}.c")
-
-    # --wincompat swaps <unistd.h> for <io.h> and isatty/fileno for their _
-    # prefixed MSVC analogs; it is the winflexbison-recommended flag for making
-    # generated scanners compile on Windows, so the suite exercises that path.
-    add_custom_command(
-        OUTPUT  "${gen}"
-        COMMAND $<TARGET_FILE:win_flex> --wincompat -o "${gen}" "${src}"
-        DEPENDS win_flex "${src}"
-        COMMENT "flex: generating ${name}.c"
-        VERBATIM)
-
-    add_executable(flextest_${name} "${gen}")
-    # winflexbison_common PUBLICly exposes misc/ which provides config.h.
-    target_link_libraries(flextest_${name} PRIVATE winflexbison_common)
-    target_include_directories(flextest_${name} PRIVATE "${CMAKE_SOURCE_DIR}/flex/src")
-
-    set(input "${FLEX_CASES_DIR}/${name}.txt")
-    if(NOT EXISTS "${input}")
-        set(input "")
-    endif()
-
-    add_test(NAME flex.${name}
-        COMMAND ${CMAKE_COMMAND}
-            -DTEST_EXE=$<TARGET_FILE:flextest_${name}>
-            "-DINPUT=${input}"
-            -P "${FLEX_RUNNER}")
-    set_tests_properties(flex.${name} PROPERTIES
-        SKIP_RETURN_CODE 77
-        LABELS "flex")
-endforeach()
-
-# mem_nr.l and mem_r.l print pointers as `(long)ptrs[i].p`, which cuts off
-# the top 32 bits on x64 (C4311 x14). It is only their own debug output, and
-# both files are copies of upstream/flex/tests/. We turn the warning off here
-# so the files stay identical to upstream.
+# Every file in cases/ is a verbatim copy of upstream/flex/tests, except our
+# own regression fixtures (core_yylex_wrapper*, cxx_noyywrap_header*).
+# ruleset/ holds the scanners upstream generates from cases/*.rules at
+# `make check` time; we generate them once with generate.sh (MSYS2) and commit
+# them, so this suite needs no m4 or sh.
 #
-# clang-cl needs the suppression spelled its own way: it does not map /wd4311
-# onto its equivalent warning, so under /WX the same casts came back as
-# -Wvoid-pointer-to-int-cast errors and broke the GitHub Actions build.
-# See docs/build-warnings-plan.md, Phase 5.
-if(MSVC)
-    foreach(name mem_nr mem_r)
-        target_compile_options(flextest_${name} PRIVATE /wd4311)
-        if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
-            target_compile_options(flextest_${name} PRIVATE -Wno-void-pointer-to-int-cast)
-        endif()
-    endforeach()
-endif()
+# For each test we generate the scanner(s) with the just-built win_flex, build
+# them with MSVC, and run the result under CTest. Pass == exit 0, upstream's
+# own criterion (tests/testwrapper.sh). Scanners are generated with
+# --wincompat, the flag winflexbison recommends for building generated
+# scanners on Windows, so the suite exercises that path.
 
-# ---------------------------------------------------------------------------
-# The c99 back end (%option emit="c99", flex 2.7): upstream's *_c99 tests,
-# copied unchanged from upstream/flex (v2.7.16) tests/. Same recipe as above. A
-# test with no <name>.txt takes the one without the _c99 suffix, as upstream's
-# testwrapper.sh does (mem_c99 -> mem.txt).
-set(FLEX_C99_TESTS
-    alloc_extra_c99
-    batch_nul_c99
-    input_yyless_c99
-    long_call_c99
-    mem_c99
-    prefix_c99
-    scan_length_c99
-    start_stack_underflow_c99
-    string_c99
-    yyextra_c99
-    yyinput_buffer_c99
-    yytext_input_c99)
+set(FLEX_CASES_DIR   "${CMAKE_CURRENT_SOURCE_DIR}/cases")
+set(FLEX_RULESET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ruleset")
+set(FLEX_RUNNER      "${CMAKE_CURRENT_SOURCE_DIR}/run_scanner_test.cmake")
+set(FLEX_SHIM_UNISTD "${CMAKE_CURRENT_SOURCE_DIR}/shim_unistd")
 
-foreach(name ${FLEX_C99_TESTS})
-    set(src "${FLEX_CASES_DIR}/${name}.l")
-    set(gen "${CMAKE_CURRENT_BINARY_DIR}/${name}.c")
-
-    add_custom_command(
-        OUTPUT  "${gen}"
-        COMMAND $<TARGET_FILE:win_flex> --wincompat -o "${gen}" "${src}"
-        DEPENDS win_flex "${src}"
-        COMMENT "flex: generating ${name}.c (c99)"
-        VERBATIM)
-
-    add_executable(flextest_${name} "${gen}")
-    target_include_directories(flextest_${name} PRIVATE "${CMAKE_SOURCE_DIR}/flex/src")
-
-    set(input "${FLEX_CASES_DIR}/${name}.txt")
-    if(NOT EXISTS "${input}")
-        string(REGEX REPLACE "_c99$" "" base "${name}")
-        set(input "${FLEX_CASES_DIR}/${base}.txt")
+# The input a test reads, found the way upstream's testwrapper.sh finds it:
+# <name>.txt, or else the name without its last _suffix (alloc_extra_r ->
+# alloc_extra.txt, basic_c99 -> basic.txt). Empty if neither exists.
+function(wfb_flex_input out name)
+    set(f "${FLEX_CASES_DIR}/${name}.txt")
+    if(NOT EXISTS "${f}")
+        string(REGEX REPLACE "_[a-z0-9]*$" "" base "${name}")
+        set(f "${FLEX_CASES_DIR}/${base}.txt")
     endif()
-    if(NOT EXISTS "${input}")
-        set(input "")
+    if(NOT EXISTS "${f}")
+        set(f "")
     endif()
-
-    add_test(NAME flex.${name}
-        COMMAND ${CMAKE_COMMAND}
-            -DTEST_EXE=$<TARGET_FILE:flextest_${name}>
-            "-DINPUT=${input}"
-            -P "${FLEX_RUNNER}")
-    set_tests_properties(flex.${name} PROPERTIES
-        SKIP_RETURN_CODE 77
-        LABELS "flex;c99")
-endforeach()
-
-# scan_length_c99 includes upstream's scan_length.h, which wants <unistd.h>
-# (see shim_unistd/unistd.h). mem_c99 prints pointers as (long), like
-# mem_nr/mem_r above (C4311).
-target_include_directories(flextest_scan_length_c99 PRIVATE
-    "${FLEX_CASES_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/shim_unistd")
-if(MSVC)
-    target_compile_options(flextest_mem_c99 PRIVATE /wd4311)
-    if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
-        target_compile_options(flextest_mem_c99 PRIVATE -Wno-void-pointer-to-int-cast)
-    endif()
-endif()
-
-# ---------------------------------------------------------------------------
-# Phase 2: multi-file C exit-code tests. Each combines one or more generated
-# scanners (whose .l carries %option header="<stem>.h", so win_flex emits both
-# <stem>.c and <stem>.h) with a hand-written *_main.c. Scanners are generated
-# into the build dir (WORKING_DIRECTORY) so the bare header= filename lands
-# next to the .c and the main can #include it.
-#
-#   add_flex_multifile_test(<name> [INPUT <file.txt>]
-#                           SCANNERS <a.l> [<b.l> ...]
-#                           SRC      <main.c> [...])
-function(add_flex_multifile_test name)
-    cmake_parse_arguments(T "" "INPUT" "SCANNERS;SRC" ${ARGN})
-
-    set(gen_srcs "")
-    foreach(lscan ${T_SCANNERS})
-        get_filename_component(stem "${lscan}" NAME_WE)
-        set(csrc "${CMAKE_CURRENT_BINARY_DIR}/${stem}.c")
-        set(hsrc "${CMAKE_CURRENT_BINARY_DIR}/${stem}.h")
-        add_custom_command(
-            OUTPUT  "${csrc}" "${hsrc}"
-            COMMAND $<TARGET_FILE:win_flex> --wincompat -o "${stem}.c" "${FLEX_CASES_DIR}/${lscan}"
-            DEPENDS win_flex "${FLEX_CASES_DIR}/${lscan}"
-            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-            COMMENT "flex: generating ${stem}.c/.h"
-            VERBATIM)
-        list(APPEND gen_srcs "${csrc}")
-    endforeach()
-
-    set(main_srcs "")
-    foreach(m ${T_SRC})
-        list(APPEND main_srcs "${FLEX_CASES_DIR}/${m}")
-    endforeach()
-
-    add_executable(flextest_${name} ${gen_srcs} ${main_srcs})
-    target_link_libraries(flextest_${name} PRIVATE winflexbison_common)
-    target_include_directories(flextest_${name} PRIVATE
-        "${CMAKE_SOURCE_DIR}/flex/src"
-        "${CMAKE_CURRENT_BINARY_DIR}")
-
-    set(input "")
-    if(T_INPUT)
-        set(input "${FLEX_CASES_DIR}/${T_INPUT}")
-    endif()
-
-    add_test(NAME flex.${name}
-        COMMAND ${CMAKE_COMMAND}
-            -DTEST_EXE=$<TARGET_FILE:flextest_${name}>
-            "-DINPUT=${input}"
-            -P "${FLEX_RUNNER}")
-    set_tests_properties(flex.${name} PROPERTIES
-        SKIP_RETURN_CODE 77
-        LABELS "flex")
+    set(${out} "${f}" PARENT_SCOPE)
 endfunction()
 
-add_flex_multifile_test(header_nr
-    INPUT header_nr.txt
-    SCANNERS header_nr_scanner.l
-    SRC      header_nr_main.c)
+# wfb_add_flex_test(<name>
+#     SCANNERS <file> ...    .l -> C; .ll -> C++ (win_flex -+); .lll -> C output
+#                            compiled as C++. Relative to cases/ unless absolute.
+#     [SRC <file> ...]       hand-written sources, relative to cases/
+#     [EXTRA_SRC <file> ...] other sources, absolute (e.g. a bison parser)
+#     [SCANNER_DEPENDS ...]  files the scanners need first (a parser header)
+#     [FLEXFLAGS ...]        extra win_flex flags
+#     [FLEXENV VAR=value ...] environment for win_flex
+#     [INPUT <file>]         fed on stdin; by default found by wfb_flex_input
+#     [NO_INPUT]             no stdin input at all
+#     [ARGS <arg> ...]       up to three command-line arguments
+#     [WORKDIR <dir>]        where the test runs; default: its build dir
+#     [DEFINES ...] [COMPILE_OPTIONS ...] [INCLUDES ...] [LABELS ...])
+#
+# Each test gets its own build dir, ${CMAKE_CURRENT_BINARY_DIR}/<name>. win_flex
+# runs there, so a header the scanner names (%option header=...) or a tables
+# file (tables-file=...) lands next to the generated code, which is where the
+# test's main #includes or opens it. The test runs there too, as upstream's
+# do in their build dir.
+function(wfb_add_flex_test name)
+    cmake_parse_arguments(T "NO_INPUT" "INPUT;WORKDIR"
+        "SCANNERS;SRC;EXTRA_SRC;SCANNER_DEPENDS;FLEXFLAGS;FLEXENV;ARGS;DEFINES;COMPILE_OPTIONS;INCLUDES;LABELS"
+        ${ARGN})
 
-add_flex_multifile_test(header_r
-    INPUT header_r.txt
-    SCANNERS header_r_scanner.l
-    SRC      header_r_main.c)
+    set(dir "${CMAKE_CURRENT_BINARY_DIR}/${name}")
+    file(MAKE_DIRECTORY "${dir}")
 
-add_flex_multifile_test(top
-    INPUT top.txt
-    SCANNERS top.l
-    SRC      top_main.c)
+    set(env "")
+    if(T_FLEXENV)
+        set(env ${CMAKE_COMMAND} -E env ${T_FLEXENV})
+    endif()
 
-add_flex_multifile_test(multiple_scanners_nr
+    set(srcs "")
+    set(tables FALSE)
+    foreach(l ${T_SCANNERS})
+        if(NOT IS_ABSOLUTE "${l}")
+            set(l "${FLEX_CASES_DIR}/${l}")
+        endif()
+        get_filename_component(fname "${l}" NAME)
+        string(REGEX MATCH "\\.(l|ll|lll)$" ext "${fname}")
+        string(REGEX REPLACE "\\.(l|ll|lll)$" "" stem "${fname}")
+        set(cxxflag "")
+        if(ext STREQUAL ".l")
+            set(out "${dir}/${stem}.c")
+        else()
+            set(out "${dir}/${stem}.cc")
+            if(ext STREQUAL ".ll")
+                set(cxxflag "-+")
+            endif()
+        endif()
+
+        # A header the scanner writes is an output too, so CMake knows to
+        # generate it before compiling the main that #includes it.
+        set(outputs "${out}")
+        file(READ "${l}" text)
+        if(text MATCHES "tables-file")
+            set(tables TRUE)
+        endif()
+        string(REGEX MATCHALL "header(-file)?=\"[^\"]+\"" hdrs "${text}")
+        foreach(h ${hdrs})
+            string(REGEX REPLACE "^header(-file)?=\"([^\"]+)\"$" "\\2" h "${h}")
+            list(APPEND outputs "${dir}/${h}")
+        endforeach()
+
+        get_filename_component(outname "${out}" NAME)
+        add_custom_command(
+            OUTPUT  ${outputs}
+            COMMAND ${env} $<TARGET_FILE:win_flex> ${cxxflag} --wincompat ${T_FLEXFLAGS}
+                    -o "${outname}" "${l}"
+            DEPENDS win_flex "${l}" ${T_SCANNER_DEPENDS}
+            WORKING_DIRECTORY "${dir}"
+            COMMENT "flex: generating ${name}/${outname}"
+            VERBATIM)
+        list(APPEND srcs "${out}")
+    endforeach()
+    foreach(s ${T_SRC})
+        list(APPEND srcs "${FLEX_CASES_DIR}/${s}")
+    endforeach()
+    list(APPEND srcs ${T_EXTRA_SRC})
+
+    add_executable(flextest_${name} ${srcs})
+    # flex/src gives <FlexLexer.h> and the "config.h" upstream's tests
+    # include; cases/ gives the shared helpers (scan_length.h, tables_bad.h).
+    target_include_directories(flextest_${name} PRIVATE
+        "${dir}" ${T_INCLUDES} "${FLEX_CASES_DIR}" "${CMAKE_SOURCE_DIR}/flex/src")
+    if(tables)
+        # A scanner that reads its tables from a file #includes <netinet/in.h>
+        # for ntohl()/ntohs(), which MSVC lacks; see shim/netinet/in.h.
+        target_include_directories(flextest_${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/shim")
+    endif()
+    if(T_DEFINES)
+        target_compile_definitions(flextest_${name} PRIVATE ${T_DEFINES})
+    endif()
+    if(T_COMPILE_OPTIONS)
+        target_compile_options(flextest_${name} PRIVATE ${T_COMPILE_OPTIONS})
+    endif()
+
+    if(T_NO_INPUT)
+        set(input "")
+    elseif(T_INPUT)
+        set(input "${T_INPUT}")
+        if(NOT IS_ABSOLUTE "${input}")
+            set(input "${FLEX_CASES_DIR}/${input}")
+        endif()
+    else()
+        wfb_flex_input(input "${name}")
+    endif()
+
+    set(argdefs "")
+    set(i 1)
+    foreach(a ${T_ARGS})
+        list(APPEND argdefs "-DARG${i}=${a}")
+        math(EXPR i "${i} + 1")
+    endforeach()
+
+    set(workdir "${dir}")
+    if(T_WORKDIR)
+        set(workdir "${T_WORKDIR}")
+    endif()
+
+    add_test(NAME flex.${name}
+        COMMAND ${CMAKE_COMMAND}
+            -DTEST_EXE=$<TARGET_FILE:flextest_${name}>
+            "-DINPUT=${input}"
+            ${argdefs}
+            "-DWORKDIR=${workdir}"
+            -P "${FLEX_RUNNER}")
+    set_tests_properties(flex.${name} PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "flex;${T_LABELS}")
+endfunction()
+
+# Warning options for a test that prints pointers as (long), which cuts off the
+# top 32 bits on x64 (C4311). It is only the test's own debug output, so we
+# turn the warning off and keep the file identical to upstream. clang-cl does
+# not map /wd4311 onto its own warning, so it needs it spelled its own way, or
+# /WX turns the same casts into -Wvoid-pointer-to-int-cast errors (that broke
+# the GitHub Actions build once). See docs/build-warnings-plan.md, Phase 5.
+set(FLEX_PTR_TO_LONG_OPTIONS "")
+if(MSVC)
+    set(FLEX_PTR_TO_LONG_OPTIONS /wd4311)
+    if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
+        list(APPEND FLEX_PTR_TO_LONG_OPTIONS -Wno-void-pointer-to-int-cast)
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Ruleset tests: one scanner per *.rules file and back end (nr = default C,
+# r = reentrant C, c99 = --emit=c99), plus the tableopts matrix: every table
+# option x back end x opt (tables built in) / ser (tables written to a file
+# and loaded at run time) / ver (the same, plus --tables-verify). The list is
+# the files generate.sh wrote, which follows upstream's ruleset.sh.
+file(GLOB FLEX_RULESET_FILES RELATIVE "${FLEX_RULESET_DIR}" "${FLEX_RULESET_DIR}/*.l")
+foreach(f ${FLEX_RULESET_FILES})
+    string(REGEX REPLACE "\\.l$" "" name "${f}")
+    set(extra "")
+    if(name MATCHES "^tableopts_")
+        list(APPEND extra INPUT tableopts.txt)
+        if(name MATCHES "\\.(ser|ver)$")
+            # argv[1] is the tables file the scanner wrote next to itself.
+            list(APPEND extra ARGS "${CMAKE_CURRENT_BINARY_DIR}/${name}/${name}.tables")
+        endif()
+    endif()
+    if(name STREQUAL "posixlycorrect_nr")
+        list(APPEND extra FLEXENV POSIXLY_CORRECT=1)
+    endif()
+    set(labels ruleset)
+    if(name MATCHES "_c99([.-]|$)")
+        list(APPEND labels c99)
+    endif()
+    wfb_add_flex_test(${name} SCANNERS "${FLEX_RULESET_DIR}/${f}" ${extra} LABELS ${labels})
+endforeach()
+
+# ---------------------------------------------------------------------------
+# Single-file C tests (upstream's SPORADIC_TESTS that are one .l each).
+set(FLEX_C_TESTS
+    alloc_extra_r
+    alloc_extra_c99
+    at_bol_member
+    at_bol_fast
+    declared_yyinput
+    declared_yyinput_r
+    declared_yyunput
+    buf_size_section1
+    fatal_error_name
+    user_yy_functions
+    yy_break
+    full_8bit
+    eof_continued
+    fast_nul
+    fast_nul_tables
+    batch_nul
+    batch_nul_c99
+    yyinput_buffer
+    yyinput_buffer_c99
+    yytext_input
+    yytext_input_c99
+    unput_input
+    input_yyless
+    input_yyless_c99
+    legacy_hooks
+    buffer_typedef_legacy
+    echo_override_r
+    legacy_defines_nr
+    line_directives
+    long_call_c99
+    no_input_unput_r
+    prefix_nr
+    prefix_r
+    prefix_c99
+    quotes
+    start_stack_underflow
+    start_stack_underflow_c99
+    string_nr
+    string_r
+    string_c99
+    tables_fload_bad
+    tables_verify_bad
+    user_input_r
+    yyextra_nr
+    yyextra_c99)
+
+foreach(name ${FLEX_C_TESTS})
+    set(labels "")
+    if(name MATCHES "_c99$")
+        set(labels c99)
+    endif()
+    wfb_add_flex_test(${name} SCANNERS ${name}.l LABELS ${labels})
+endforeach()
+
+foreach(name mem_nr mem_r mem_c99)
+    wfb_add_flex_test(${name} SCANNERS ${name}.l COMPILE_OPTIONS ${FLEX_PTR_TO_LONG_OPTIONS})
+endforeach()
+
+# scan_length.h wants <unistd.h> for its mmap() check; see shim_unistd/unistd.h.
+wfb_add_flex_test(scan_length_c99 SCANNERS scan_length_c99.l
+    INCLUDES "${FLEX_SHIM_UNISTD}" LABELS c99)
+
+# Upstream builds these two with -Werror=unused-variable and -Werror=overflow:
+# the test is that the generated code has neither. These are the MSVC
+# warnings for the same things.
+set(no_backing_up_options "")
+set(large_tables_options "")
+if(MSVC)
+    set(no_backing_up_options /we4101 /we4189)
+    set(large_tables_options /we4305 /we4309)
+    if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
+        list(APPEND no_backing_up_options -Werror=unused-variable)
+    endif()
+endif()
+wfb_add_flex_test(no_backing_up SCANNERS no_backing_up.l COMPILE_OPTIONS ${no_backing_up_options})
+wfb_add_flex_test(large_tables  SCANNERS large_tables.l  COMPILE_OPTIONS ${large_tables_options})
+
+# lineno_generated.l is made from lineno_generated.l.in by putting each
+# line's own number in place of @LINE@ (upstream does it with grep + sed). The
+# test checks the #line directives win_flex writes, so it runs without -L.
+set(lineno_in  "${FLEX_CASES_DIR}/lineno_generated.l.in")
+set(lineno_out "${CMAKE_CURRENT_BINARY_DIR}/lineno_generated.l")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${lineno_in}")
+file(READ "${lineno_in}" text)
+set(result "")
+set(n 0)
+while(NOT text STREQUAL "")
+    string(FIND "${text}" "\n" nl)
+    if(nl EQUAL -1)
+        set(line "${text}")
+        set(text "")
+    else()
+        math(EXPR next "${nl} + 1")
+        string(SUBSTRING "${text}" 0 ${next} line)
+        string(SUBSTRING "${text}" ${next} -1 text)
+    endif()
+    math(EXPR n "${n} + 1")
+    string(REPLACE "@LINE@" "${n}" line "${line}")
+    string(APPEND result "${line}")
+endwhile()
+file(WRITE "${lineno_out}" "${result}")
+wfb_add_flex_test(lineno_generated SCANNERS "${lineno_out}")
+
+# ---------------------------------------------------------------------------
+# C++ tests: .ll is a real C++ scanner (yyFlexLexer); .lll is C output built as
+# C++. Most carry their own main() in section 3.
+foreach(name
+        cxx_yyunput_member cxx_yydecl_yyclass cxx_nodefault cxx_basic
+        cxx_buffer_stack cxx_buffer_typedef_legacy cxx_legacy_members
+        cxx_reject cxx_restart)
+    wfb_add_flex_test(${name} SCANNERS ${name}.ll)
+endforeach()
+foreach(name c_cxx_nr c_cxx_r)
+    wfb_add_flex_test(${name} SCANNERS ${name}.lll)
+endforeach()
+# It #includes <unistd.h> for nothing in particular; see shim_unistd/unistd.h.
+wfb_add_flex_test(c_cxx_buffer_typedef_legacy SCANNERS c_cxx_buffer_typedef_legacy.lll
+    INCLUDES "${FLEX_SHIM_UNISTD}")
+
+# ---------------------------------------------------------------------------
+# Multi-file tests: one or more scanners plus a hand-written main.
+wfb_add_flex_test(header_nr SCANNERS header_nr_scanner.l SRC header_nr_main.c)
+wfb_add_flex_test(header_r  SCANNERS header_r_scanner.l  SRC header_r_main.c)
+wfb_add_flex_test(top       SCANNERS top.l               SRC top_main.c)
+wfb_add_flex_test(flex_debug_nr
+    SCANNERS flex_debug_nr_scanner.l SRC flex_debug_nr_main.c)
+wfb_add_flex_test(flex_debug_prefix_nr
+    SCANNERS flex_debug_prefix_nr_scanner.l SRC flex_debug_prefix_nr_main.c)
+wfb_add_flex_test(multiple_scanners_nr
     SCANNERS multiple_scanners_nr_1.l multiple_scanners_nr_2.l
     SRC      multiple_scanners_nr_main.c)
-
-add_flex_multifile_test(multiple_scanners_r
+wfb_add_flex_test(multiple_scanners_r
     SCANNERS multiple_scanners_r_1.l multiple_scanners_r_2.l
     SRC      multiple_scanners_r_main.c)
+wfb_add_flex_test(cxx_multiple_scanners
+    SCANNERS cxx_multiple_scanners_1.ll cxx_multiple_scanners_2.ll
+    SRC      cxx_multiple_scanners_main.cc)
+wfb_add_flex_test(cxx_c_buffer_state
+    SCANNERS cxx_c_buffer_state_c.lll cxx_c_buffer_state_cpp.ll
+    SRC      cxx_c_buffer_state_main.cc cxx_c_buffer_state_flex_first.cc)
+
+# ---------------------------------------------------------------------------
+# "Direct" tests run from cases/ with their input as a bare file name in
+# argv[1], because the scanner opens more files (_2, _3) by relative name
+# (upstream's testwrapper-direct.sh).
+foreach(name
+        include_by_buffer.direct include_by_push.direct include_by_reentrant.direct
+        rescan_nr.direct rescan_r.direct state_buf_push.direct)
+    wfb_add_flex_test(${name} SCANNERS ${name}.l
+        NO_INPUT ARGS ${name}.txt WORKDIR "${FLEX_CASES_DIR}")
+endforeach()
+foreach(name state_buf.direct state_buf_multiple.direct)
+    wfb_add_flex_test(${name} SCANNERS ${name}.lll
+        NO_INPUT ARGS ${name}.txt WORKDIR "${FLEX_CASES_DIR}")
+endforeach()
+wfb_add_flex_test(scan_length.direct SCANNERS scan_length.direct.l
+    INCLUDES "${FLEX_SHIM_UNISTD}"
+    NO_INPUT ARGS scan_length.direct.txt WORKDIR "${FLEX_CASES_DIR}")
+
+# "i3" tests take the same input file three times on the command line, to
+# check that yywrap() moves on from one file to the next.
+set(i3_input "${FLEX_CASES_DIR}/cxx_yywrap.txt")
+wfb_add_flex_test(cxx_yywrap.i3 SCANNERS cxx_yywrap.ll
+    NO_INPUT ARGS "${i3_input}" "${i3_input}" "${i3_input}")
+wfb_add_flex_test(yywrap_r.i3 SCANNERS yywrap_r.i3.l
+    NO_INPUT ARGS "${i3_input}" "${i3_input}" "${i3_input}")
+
+# ---------------------------------------------------------------------------
+# Bison tests: a win_bison parser, a win_flex scanner and a hand-written main,
+# so they need the win_bison target.
+function(wfb_add_flex_bison_test name)
+    cmake_parse_arguments(T "" "" "BISON_OPTIONS;COMPILE_OPTIONS" ${ARGN})
+    set(dir "${CMAKE_CURRENT_BINARY_DIR}/${name}")
+    file(MAKE_DIRECTORY "${dir}")
+    add_custom_command(
+        OUTPUT  "${dir}/${name}_parser.c" "${dir}/${name}_parser.h"
+        COMMAND $<TARGET_FILE:win_bison> ${T_BISON_OPTIONS} -d -p test
+                -o "${name}_parser.c" "${FLEX_CASES_DIR}/${name}_parser.y"
+        DEPENDS win_bison "${FLEX_CASES_DIR}/${name}_parser.y" ${WFB_BISON_SKELETONS}
+        WORKING_DIRECTORY "${dir}"
+        COMMENT "bison: generating ${name}/${name}_parser.c"
+        VERBATIM)
+    wfb_add_flex_test(${name}
+        SCANNERS        ${name}_scanner.l
+        SRC             ${name}_main.c
+        EXTRA_SRC       "${dir}/${name}_parser.c"
+        SCANNER_DEPENDS "${dir}/${name}_parser.h"
+        COMPILE_OPTIONS ${T_COMPILE_OPTIONS}
+        LABELS          bison)
+endfunction()
+
+if(TARGET win_bison)
+    # These three .y files are copies of upstream/flex/tests/ and still use the
+    # old `%pure-parser`, so win_bison warns twice for each: -Wdeprecated and
+    # the -Wother "rerun with --update" note. We do not run --update, because
+    # then the files would differ from upstream. Turn both warnings off here.
+    # Our own core_yylex_wrapper_parser.y was changed to `%define api.pure`
+    # instead. See docs/build-warnings-plan.md, Phase 5.
+    set(WFB_UPSTREAM_GRAMMAR_OPTIONS -Wno-deprecated -Wno-other)
+    wfb_add_flex_bison_test(bison_nr     BISON_OPTIONS ${WFB_UPSTREAM_GRAMMAR_OPTIONS})
+    wfb_add_flex_bison_test(bison_yylloc BISON_OPTIONS ${WFB_UPSTREAM_GRAMMAR_OPTIONS})
+    wfb_add_flex_bison_test(bison_yylval BISON_OPTIONS ${WFB_UPSTREAM_GRAMMAR_OPTIONS})
+
+    # Issue #8: size_t->int narrowing in yyuserAction()/yyfill() (C4267), and
+    # yylex macro redefinition under an intermediate wrapper layer (C4005).
+    # Only meaningful under MSVC (the warning numbers are MSVC-specific).
+    if(MSVC)
+        wfb_add_flex_bison_test(core_yylex_wrapper COMPILE_OPTIONS /we4267 /we4005)
+    else()
+        wfb_add_flex_bison_test(core_yylex_wrapper)
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# %option yydecl, one per back end: win_flex must put the declaration it is
+# given into the scanner (upstream's test-yydecl-gen.sh).
+foreach(backend nr r c99)
+    set(dir "${CMAKE_CURRENT_BINARY_DIR}/yydecl_${backend}")
+    set(emit "")
+    if(backend STREQUAL "r")
+        set(emit " reentrant")
+    elseif(backend STREQUAL "c99")
+        set(emit " emit=\"c99\"")
+    endif()
+    file(WRITE "${dir}/yydecl.l" "%option yydecl=\"int foobar(void)\"${emit}\n%%\n%%\n")
+    add_custom_command(
+        OUTPUT  "${dir}/yydecl.c"
+        COMMAND $<TARGET_FILE:win_flex> -o yydecl.c yydecl.l
+        DEPENDS win_flex "${dir}/yydecl.l"
+        WORKING_DIRECTORY "${dir}"
+        COMMENT "flex: generating yydecl_${backend}/yydecl.c"
+        VERBATIM)
+    add_custom_target(flex_yydecl_${backend}_gen ALL DEPENDS "${dir}/yydecl.c")
+    add_test(NAME flex.yydecl_${backend}
+        COMMAND ${CMAKE_COMMAND}
+            -DFILE=${dir}/yydecl.c
+            "-DPATTERN=int foobar\\(void\\)"
+            -DEXPECT_MATCH=TRUE
+            -P "${WFB_CONTENT_CHECK}")
+    set_tests_properties(flex.yydecl_${backend} PROPERTIES LABELS "flex")
+endforeach()
+
+# ---------------------------------------------------------------------------
+# Upstream's shell-script tests: each runs win_flex on small inputs and checks
+# its output or its error messages. They need sh, so they run under MSYS2, and
+# only when its bash is found (AppVeyor's and GitHub's Windows images both
+# have it). Upstream's other script tests are left out: fallthrough.ft,
+# bufsiz.bs, flexlexer_header.hdr, prefix_odr.odr and names_compat.nc check
+# what gcc or clang make of the generated code, with gcc-style flags.
+option(WFB_FLEX_SCRIPT_TESTS "Run upstream flex's shell-script tests under MSYS2 when found" ON)
+if(WFB_FLEX_SCRIPT_TESTS)
+    find_program(WFB_MSYS2_BASH_FOR_FLEX bash
+        HINTS "C:/msys64/usr/bin" "$ENV{MSYS2_ROOT}/usr/bin"
+        NO_DEFAULT_PATH)
+endif()
+if(WFB_FLEX_SCRIPT_TESTS AND WFB_MSYS2_BASH_FOR_FLEX)
+    foreach(script
+            options.cn skel_option.skel m4_injection.inj header_file_error.hfe
+            quoted_nul.nul line_placement.lp define_option.def call_arguments.ca)
+        string(REPLACE "." "_" name "${script}")
+        set(dir "${CMAKE_CURRENT_BINARY_DIR}/script_${name}")
+        file(MAKE_DIRECTORY "${dir}")
+        # A login shell puts the MSYS2 tools on PATH; CHERE_INVOKING keeps it
+        # in the test's own dir (skel_option.skel writes its files there).
+        add_test(NAME flex.script.${name}
+            COMMAND ${WFB_MSYS2_BASH_FOR_FLEX} -l
+                "${CMAKE_CURRENT_SOURCE_DIR}/run_script_test.sh"
+                "${CMAKE_CURRENT_SOURCE_DIR}/scripts/${script}"
+                $<TARGET_FILE:win_flex>
+            WORKING_DIRECTORY "${dir}")
+        set_tests_properties(flex.script.${name} PROPERTIES
+            SKIP_RETURN_CODE 77
+            LABELS "flex;msys2"
+            ENVIRONMENT "MSYSTEM=MSYS;CHERE_INVOKING=1")
+    endforeach()
+endif()
+
+# ===========================================================================
+# Our own regression tests (not from upstream).
 
 # ---------------------------------------------------------------------------
 # Issue #4: `win_flex --header-file=<h> -o <c> <l>` stopped generating the
@@ -234,8 +500,8 @@ add_custom_command(
     OUTPUT  "${CMAKE_CURRENT_BINARY_DIR}/header_file_flag.c" "${CMAKE_CURRENT_BINARY_DIR}/header_file_flag.h"
     COMMAND $<TARGET_FILE:win_flex>
             --header-file=header_file_flag.h -o header_file_flag.c
-            "${FLEX_CASES_DIR}/basic_nr.l"
-    DEPENDS win_flex "${FLEX_CASES_DIR}/basic_nr.l"
+            "${FLEX_RULESET_DIR}/basic_nr.l"
+    DEPENDS win_flex "${FLEX_RULESET_DIR}/basic_nr.l"
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     COMMENT "flex: generating header_file_flag.c/.h (--header-file)"
     VERBATIM)
@@ -259,8 +525,7 @@ set_tests_properties(flex.header_file_flag PROPERTIES LABELS "flex")
 # Note this C scanner never includes <stdint.h>, so nothing here can collide
 # and the test passes on its own. flex.flexint_h_stdint_cxx below is the one
 # that actually catches the bug.
-add_executable(flextest_flexint_h_stdint "${CMAKE_CURRENT_BINARY_DIR}/basic_nr.c")
-target_link_libraries(flextest_flexint_h_stdint PRIVATE winflexbison_common)
+add_executable(flextest_flexint_h_stdint "${CMAKE_CURRENT_BINARY_DIR}/basic_nr/basic_nr.c")
 target_include_directories(flextest_flexint_h_stdint PRIVATE "${CMAKE_SOURCE_DIR}/flex/src")
 if(MSVC)
     target_compile_options(flextest_flexint_h_stdint PRIVATE /we4005)
@@ -268,90 +533,19 @@ endif()
 add_test(NAME flex.flexint_h_stdint
     COMMAND ${CMAKE_COMMAND}
         -DTEST_EXE=$<TARGET_FILE:flextest_flexint_h_stdint>
-        "-DINPUT=${FLEX_CASES_DIR}/basic_nr.txt"
+        "-DINPUT=${FLEX_CASES_DIR}/basic.txt"
         -P "${FLEX_RUNNER}")
 set_tests_properties(flex.flexint_h_stdint PROPERTIES SKIP_RETURN_CODE 77 LABELS "flex")
-
-# ---------------------------------------------------------------------------
-# Phase 3: C++ exit-code tests. Two input flavors, both compiled as C++:
-#   .ll  -> a real C++ scanner  (win_flex -+, generated <stem>.cc)
-#   .lll -> C output compiled as C++ (win_flex without -+, output named .cc)
-# The single-file cases carry their own main() in section 3 (%option nomain);
-# cxx_multiple_scanners links a separate *_main.cc against two scanners.
-#
-#   add_flex_cxx_test(<name> [INPUT <file.txt>]
-#                     SCANNERS <a.ll|a.lll> [...]
-#                     [SRC <main.cc> ...])
-function(add_flex_cxx_test name)
-    cmake_parse_arguments(T "" "INPUT" "SCANNERS;SRC" ${ARGN})
-
-    set(gen_srcs "")
-    foreach(lscan ${T_SCANNERS})
-        get_filename_component(stem "${lscan}" NAME_WE)
-        get_filename_component(ext  "${lscan}" EXT)
-        set(gen "${CMAKE_CURRENT_BINARY_DIR}/${stem}.cc")
-        set(cxxflag "")
-        if(ext STREQUAL ".ll")
-            set(cxxflag "-+")   # emit a C++ (yyFlexLexer) scanner
-        endif()
-        add_custom_command(
-            OUTPUT  "${gen}"
-            COMMAND $<TARGET_FILE:win_flex> ${cxxflag} --wincompat -o "${gen}" "${FLEX_CASES_DIR}/${lscan}"
-            DEPENDS win_flex "${FLEX_CASES_DIR}/${lscan}"
-            COMMENT "flex(c++): generating ${stem}.cc"
-            VERBATIM)
-        list(APPEND gen_srcs "${gen}")
-    endforeach()
-
-    set(main_srcs "")
-    foreach(m ${T_SRC})
-        list(APPEND main_srcs "${FLEX_CASES_DIR}/${m}")
-    endforeach()
-
-    add_executable(flextest_${name} ${gen_srcs} ${main_srcs})
-    # Deliberately do NOT link winflexbison_common here: its PUBLIC include
-    # dirs pull in common/m4/lib, gnulib's replacement <stdlib.h>/<stdint.h>
-    # which macroize restrict/inline for old C compilers and are illegal in
-    # C++. The C++ scanners are self-contained, so we only need config.h (from
-    # common/misc, without the gnulib shadow headers) and <FlexLexer.h>.
-    target_include_directories(flextest_${name} PRIVATE
-        "${CMAKE_SOURCE_DIR}/common/misc"
-        "${CMAKE_SOURCE_DIR}/flex/src"
-        "${CMAKE_CURRENT_BINARY_DIR}")
-
-    set(input "")
-    if(T_INPUT)
-        set(input "${FLEX_CASES_DIR}/${T_INPUT}")
-    endif()
-
-    add_test(NAME flex.${name}
-        COMMAND ${CMAKE_COMMAND}
-            -DTEST_EXE=$<TARGET_FILE:flextest_${name}>
-            "-DINPUT=${input}"
-            -P "${FLEX_RUNNER}")
-    set_tests_properties(flex.${name} PROPERTIES
-        SKIP_RETURN_CODE 77
-        LABELS "flex")
-endfunction()
-
-add_flex_cxx_test(cxx_basic   INPUT cxx_basic.txt   SCANNERS cxx_basic.ll)
-add_flex_cxx_test(cxx_restart INPUT cxx_restart.txt SCANNERS cxx_restart.ll)
-add_flex_cxx_test(c_cxx_nr    INPUT c_cxx_nr.txt    SCANNERS c_cxx_nr.lll)
-add_flex_cxx_test(c_cxx_r     INPUT c_cxx_r.txt     SCANNERS c_cxx_r.lll)
-add_flex_cxx_test(cxx_multiple_scanners
-    INPUT    cxx_multiple_scanners.txt
-    SCANNERS cxx_multiple_scanners_1.ll cxx_multiple_scanners_2.ll
-    SRC      cxx_multiple_scanners_main.cc)
 
 # ---------------------------------------------------------------------------
 # Issue #3: the generated scanner used to emit the C++11-deprecated `register`
 # keyword (e.g. on yy_size_t locals), which strict C++11+ compilers warn or
 # error on. Check the content of an already-generated C++ scanner rather than
-# adding a new fixture: cxx_basic.cc (from add_flex_cxx_test above) is built
+# adding a new fixture: cxx_basic.cc (from the C++ tests above) is built
 # with --wincompat like every other scanner in this suite.
 add_test(NAME flex.cxx_no_register_keyword
     COMMAND ${CMAKE_COMMAND}
-        -DFILE=${CMAKE_CURRENT_BINARY_DIR}/cxx_basic.cc
+        -DFILE=${CMAKE_CURRENT_BINARY_DIR}/cxx_basic/cxx_basic.cc
         "-DPATTERN=[^A-Za-z0-9_]register[^A-Za-z0-9_]"
         -DEXPECT_MATCH=FALSE
         -P "${WFB_CONTENT_CHECK}")
@@ -370,11 +564,8 @@ set_tests_properties(flex.cxx_no_register_keyword PROPERTIES LABELS "flex")
 # <stdint.h> ever follows, so it passes trivially and never covered this path.
 # Compile the already-generated cxx_basic.cc a second time with C4005 promoted
 # to an error -- the assertion IS the compile step succeeding.
-add_executable(flextest_flexint_h_stdint_cxx "${CMAKE_CURRENT_BINARY_DIR}/cxx_basic.cc")
-target_include_directories(flextest_flexint_h_stdint_cxx PRIVATE
-    "${CMAKE_SOURCE_DIR}/common/misc"
-    "${CMAKE_SOURCE_DIR}/flex/src"
-    "${CMAKE_CURRENT_BINARY_DIR}")
+add_executable(flextest_flexint_h_stdint_cxx "${CMAKE_CURRENT_BINARY_DIR}/cxx_basic/cxx_basic.cc")
+target_include_directories(flextest_flexint_h_stdint_cxx PRIVATE "${CMAKE_SOURCE_DIR}/flex/src")
 if(MSVC)
     target_compile_options(flextest_flexint_h_stdint_cxx PRIVATE /we4005)
 endif()
@@ -398,29 +589,12 @@ set_tests_properties(flex.flexint_h_stdint_cxx PROPERTIES SKIP_RETURN_CODE 77 LA
 # the tests above never compiles the affected line. Regenerate the same grammar
 # with -B (batch) and compile that with C4244 promoted to an error; the
 # assertion IS the compile step succeeding.
-add_custom_command(
-    OUTPUT  "${CMAKE_CURRENT_BINARY_DIR}/cxx_batch.cc"
-    COMMAND $<TARGET_FILE:win_flex> -+ -B --wincompat
-            -o "${CMAKE_CURRENT_BINARY_DIR}/cxx_batch.cc"
-            "${FLEX_CASES_DIR}/cxx_basic.ll"
-    DEPENDS win_flex "${FLEX_CASES_DIR}/cxx_basic.ll"
-    COMMENT "flex(c++): generating cxx_batch.cc (-B)"
-    VERBATIM)
-add_executable(flextest_cxx_batch "${CMAKE_CURRENT_BINARY_DIR}/cxx_batch.cc")
-target_include_directories(flextest_cxx_batch PRIVATE
-    "${CMAKE_SOURCE_DIR}/common/misc"
-    "${CMAKE_SOURCE_DIR}/flex/src"
-    "${CMAKE_CURRENT_BINARY_DIR}")
+set(batch_options "")
 if(MSVC)
-    target_compile_options(flextest_cxx_batch PRIVATE /we4244)
+    set(batch_options /we4244)
 endif()
-add_test(NAME flex.cxx_batch_lexer_input
-    COMMAND ${CMAKE_COMMAND}
-        -DTEST_EXE=$<TARGET_FILE:flextest_cxx_batch>
-        "-DINPUT=${FLEX_CASES_DIR}/cxx_basic.txt"
-        -P "${FLEX_RUNNER}")
-set_tests_properties(flex.cxx_batch_lexer_input PROPERTIES
-    SKIP_RETURN_CODE 77 LABELS "flex")
+wfb_add_flex_test(cxx_batch_lexer_input SCANNERS cxx_basic.ll FLEXFLAGS -B
+    INPUT cxx_basic.txt COMPILE_OPTIONS ${batch_options})
 
 # ---------------------------------------------------------------------------
 # Issue #70: `%option c++ noyywrap header=...` produced a scanner that could
@@ -432,352 +606,21 @@ set_tests_properties(flex.cxx_batch_lexer_input PROPERTIES
 #   ScannerX.obj : error LNK2005: "public: virtual int __cdecl
 #                  yyFlexLexer::yywrap(void)" already defined in main.obj
 #
-# Fixed in b2d5968 (2021-01-07) by emitting `inline` (flex/src/main.c), which
-# makes the duplicate legal -- the two definitions are byte-identical, so the
-# linker folds them. That is a deliberate divergence from upstream flex, which
-# still emits no `inline`; see westes/flex#472 and the port-change catalog.
-# One word in a string literal is exactly what a re-vendor silently reverts,
-# and until now nothing in the suite noticed.
+# Since flex 2.7.12 a C++ scanner's header is FlexLexer.h's own content and no
+# longer carries that definition (westes/flex#483), so the port's old `inline`
+# workaround is gone; see the port-change catalog, 6i. This test still guards
+# the link.
 #
-# It takes all three options together, which is why no existing case covered
-# it: cxx_basic.ll has c++ and noyywrap but no header and keeps its main in
-# the same file, and the header_* cases are C, where no yyFlexLexer exists.
-#
-# The assertion IS the link step succeeding -- a regression here fails the
-# build, not the test run. Running the binary afterwards only confirms it is
-# sane. The scanner declares its own header via %option header=, so win_flex
-# writes it into the build dir (hence WORKING_DIRECTORY); both outputs are
-# declared so CMake regenerates them when the fixture changes.
-add_custom_command(
-    OUTPUT  "${CMAKE_CURRENT_BINARY_DIR}/cxx_noyywrap_header.cc"
-            "${CMAKE_CURRENT_BINARY_DIR}/cxx_noyywrap_header.hpp"
-    COMMAND $<TARGET_FILE:win_flex> --wincompat
-            -o "cxx_noyywrap_header.cc"
-            "${FLEX_CASES_DIR}/cxx_noyywrap_header.ll"
-    DEPENDS win_flex "${FLEX_CASES_DIR}/cxx_noyywrap_header.ll"
-    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-    COMMENT "flex(c++): generating cxx_noyywrap_header.cc/.hpp"
-    VERBATIM)
-add_executable(flextest_cxx_noyywrap_header
-    "${CMAKE_CURRENT_BINARY_DIR}/cxx_noyywrap_header.cc"
-    "${FLEX_CASES_DIR}/cxx_noyywrap_header_main.cc")
-target_include_directories(flextest_cxx_noyywrap_header PRIVATE
-    "${CMAKE_SOURCE_DIR}/common/misc"
-    "${CMAKE_SOURCE_DIR}/flex/src"
-    "${CMAKE_CURRENT_BINARY_DIR}")
-add_test(NAME flex.cxx_noyywrap_header
-    COMMAND ${CMAKE_COMMAND}
-        -DTEST_EXE=$<TARGET_FILE:flextest_cxx_noyywrap_header>
-        "-DINPUT=${FLEX_CASES_DIR}/cxx_noyywrap_header.txt"
-        -P "${FLEX_RUNNER}")
-set_tests_properties(flex.cxx_noyywrap_header PROPERTIES
-    SKIP_RETURN_CODE 77 LABELS "flex")
+# It takes all three options together, which is why no other case covers it:
+# cxx_basic.ll has c++ and noyywrap but no header and keeps its main in the
+# same file, and the header_* cases are C, where no yyFlexLexer exists. The
+# assertion IS the link step succeeding -- a regression here fails the build,
+# not the test run. Running the binary afterwards only confirms it is sane.
+wfb_add_flex_test(cxx_noyywrap_header
+    SCANNERS cxx_noyywrap_header.ll SRC cxx_noyywrap_header_main.cc)
 
 # ---------------------------------------------------------------------------
-# Phase 4: reject + table tests. All four are generated from the single
-# reject.l4 template with different win_flex flags and compile defines:
-#   reject_nr  : plain                          -> reads stdin
-#   reject_r   : --reentrant, -DTEST_IS_REENTRANT -> reads stdin
-#   reject_ver : --tables-verify --tables-file=  -> external tables, verifies
-#                -DTEST_HAS_TABLES_EXTERNAL         and exits 0
-#   reject_ser : --tables-file=                  -> external tables, then scans
-#                -DTEST_HAS_TABLES_EXTERNAL
-# reject.l4 uses m4 macros in section 3, so --unsafe-no-m4-sect3-escape is
-# required (win_flex expands them). Table tests take the .tables path and the
-# input path as argv (not stdin).
-#
-#   add_flex_generated_test(<name> SRC <file.l4>
-#       [FLEXFLAGS <...>] [DEFINES <...>] [TABLES]
-#       [INPUT <txt>] [INPUT_AS_ARG])
-function(add_flex_generated_test name)
-    cmake_parse_arguments(T "TABLES;STDIN_INPUT" "SRC;INPUT" "FLEXFLAGS;DEFINES" ${ARGN})
-
-    set(gen "${CMAKE_CURRENT_BINARY_DIR}/${name}.c")
-    set(outputs "${gen}")
-    set(tables_flag "")
-    if(T_TABLES)
-        set(tables "${CMAKE_CURRENT_BINARY_DIR}/${name}.tables")
-        list(APPEND outputs "${tables}")
-        set(tables_flag "--tables-file=${name}.tables")
-    endif()
-
-    add_custom_command(
-        OUTPUT  ${outputs}
-        COMMAND $<TARGET_FILE:win_flex> --wincompat ${T_FLEXFLAGS} ${tables_flag}
-                -o "${name}.c" "${FLEX_CASES_DIR}/${T_SRC}"
-        DEPENDS win_flex "${FLEX_CASES_DIR}/${T_SRC}"
-        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-        COMMENT "flex: generating ${name}.c"
-        VERBATIM)
-
-    add_executable(flextest_${name} "${gen}")
-    target_link_libraries(flextest_${name} PRIVATE winflexbison_common)
-    target_include_directories(flextest_${name} PRIVATE "${CMAKE_SOURCE_DIR}/flex/src")
-    if(T_TABLES)
-        # Serialized-tables output #includes <netinet/in.h> (ntohs/ntohl); MSVC
-        # lacks it, so provide the test shim (see tests/flex/shim/netinet/in.h).
-        target_include_directories(flextest_${name} PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/shim")
-    endif()
-    if(T_DEFINES)
-        target_compile_definitions(flextest_${name} PRIVATE ${T_DEFINES})
-    endif()
-
-    set(test_args
-        -DTEST_EXE=$<TARGET_FILE:flextest_${name}>)
-    if(T_TABLES)
-        # argv[1] = tables file. Input goes either on stdin (STDIN_INPUT, e.g.
-        # tableopts, whose reentrant main relies on the default stdin yyin) or
-        # as argv[2] (reject_ver/ser, whose main opens argv[2]).
-        list(APPEND test_args -DARG1=${tables})
-        if(T_INPUT)
-            if(T_STDIN_INPUT)
-                list(APPEND test_args "-DINPUT=${FLEX_CASES_DIR}/${T_INPUT}")
-            else()
-                list(APPEND test_args "-DARG2=${FLEX_CASES_DIR}/${T_INPUT}")
-            endif()
-        endif()
-    elseif(T_INPUT)
-        list(APPEND test_args "-DINPUT=${FLEX_CASES_DIR}/${T_INPUT}")
-    endif()
-
-    add_test(NAME flex.${name}
-        COMMAND ${CMAKE_COMMAND} ${test_args} -P "${FLEX_RUNNER}")
-    set_tests_properties(flex.${name} PROPERTIES
-        SKIP_RETURN_CODE 77
-        LABELS "flex")
-endfunction()
-
-add_flex_generated_test(reject_nr
-    SRC reject.l4  INPUT reject.txt
-    FLEXFLAGS --unsafe-no-m4-sect3-escape)
-
-add_flex_generated_test(reject_r
-    SRC reject.l4  INPUT reject.txt
-    FLEXFLAGS --unsafe-no-m4-sect3-escape --reentrant
-    DEFINES   TEST_IS_REENTRANT)
-
-add_flex_generated_test(reject_ver
-    SRC reject.l4  INPUT reject.txt  TABLES
-    FLEXFLAGS --unsafe-no-m4-sect3-escape --tables-verify
-    DEFINES   TEST_HAS_TABLES_EXTERNAL)
-
-add_flex_generated_test(reject_ser
-    SRC reject.l4  INPUT reject.txt  TABLES
-    FLEXFLAGS --unsafe-no-m4-sect3-escape
-    DEFINES   TEST_HAS_TABLES_EXTERNAL)
-
-# ---------------------------------------------------------------------------
-# Phase 5a: "direct" tests. These run from the cases dir with the input file as
-# argv[1]; the scanner opens secondary include files (_2/_3) by relative name,
-# so the working directory must be the cases dir (mirrors testwrapper-direct.sh).
-function(add_flex_direct_test name)
-    cmake_parse_arguments(T "" "SCANNER;INPUT" "" ${ARGN})
-    set(gen "${CMAKE_CURRENT_BINARY_DIR}/${name}.c")
-    add_custom_command(
-        OUTPUT  "${gen}"
-        COMMAND $<TARGET_FILE:win_flex> --wincompat -o "${gen}" "${FLEX_CASES_DIR}/${T_SCANNER}"
-        DEPENDS win_flex "${FLEX_CASES_DIR}/${T_SCANNER}"
-        COMMENT "flex: generating ${name}.c"
-        VERBATIM)
-    add_executable(flextest_${name} "${gen}")
-    target_link_libraries(flextest_${name} PRIVATE winflexbison_common)
-    target_include_directories(flextest_${name} PRIVATE "${CMAKE_SOURCE_DIR}/flex/src")
-    add_test(NAME flex.${name}
-        COMMAND ${CMAKE_COMMAND}
-            -DTEST_EXE=$<TARGET_FILE:flextest_${name}>
-            "-DARG1=${FLEX_CASES_DIR}/${T_INPUT}"
-            "-DWORKDIR=${FLEX_CASES_DIR}"
-            -P "${FLEX_RUNNER}")
-    set_tests_properties(flex.${name} PROPERTIES SKIP_RETURN_CODE 77 LABELS "flex")
-endfunction()
-
-add_flex_direct_test(include_by_buffer    SCANNER include_by_buffer.direct.l    INPUT include_by_buffer.direct.txt)
-add_flex_direct_test(include_by_push      SCANNER include_by_push.direct.l      INPUT include_by_push.direct.txt)
-add_flex_direct_test(include_by_reentrant SCANNER include_by_reentrant.direct.l INPUT include_by_reentrant.direct.txt)
-add_flex_direct_test(rescan_nr            SCANNER rescan_nr.direct.l            INPUT rescan_nr.direct.txt)
-add_flex_direct_test(rescan_r            SCANNER rescan_r.direct.l            INPUT rescan_r.direct.txt)
-
-# ---------------------------------------------------------------------------
-# Phase 5b: lineno comparison-mode tests. Pass == the scanner's computed
-# yylineno equals the reference newline count (run twice, outputs compared).
-set(FLEX_COMPARE_RUNNER "${CMAKE_CURRENT_SOURCE_DIR}/run_compare_test.cmake")
-function(add_flex_compare_test name scanner input)
-    set(gen "${CMAKE_CURRENT_BINARY_DIR}/${name}.c")
-    add_custom_command(
-        OUTPUT  "${gen}"
-        COMMAND $<TARGET_FILE:win_flex> --wincompat -o "${gen}" "${FLEX_CASES_DIR}/${scanner}"
-        DEPENDS win_flex "${FLEX_CASES_DIR}/${scanner}"
-        COMMENT "flex: generating ${name}.c"
-        VERBATIM)
-    add_executable(flextest_${name} "${gen}")
-    target_link_libraries(flextest_${name} PRIVATE winflexbison_common)
-    target_include_directories(flextest_${name} PRIVATE "${CMAKE_SOURCE_DIR}/flex/src")
-    add_test(NAME flex.${name}
-        COMMAND ${CMAKE_COMMAND}
-            -DTEST_EXE=$<TARGET_FILE:flextest_${name}>
-            "-DINPUT=${FLEX_CASES_DIR}/${input}"
-            -P "${FLEX_COMPARE_RUNNER}")
-    set_tests_properties(flex.${name} PROPERTIES SKIP_RETURN_CODE 77 LABELS "flex")
-endfunction()
-
-add_flex_compare_test(lineno_nr       lineno_nr.l       lineno_nr.one.txt)
-add_flex_compare_test(lineno_r        lineno_r.l        lineno_r.one.txt)
-add_flex_compare_test(lineno_trailing lineno_trailing.l lineno_trailing.one.txt)
-
-# ---------------------------------------------------------------------------
-# Phase 5c: posixly_correct — generated with POSIXLY_CORRECT=1 in the flex env.
-add_custom_command(
-    OUTPUT  "${CMAKE_CURRENT_BINARY_DIR}/posixly_correct.c"
-    COMMAND ${CMAKE_COMMAND} -E env POSIXLY_CORRECT=1
-            $<TARGET_FILE:win_flex> --wincompat
-            -o "${CMAKE_CURRENT_BINARY_DIR}/posixly_correct.c"
-            "${FLEX_CASES_DIR}/posixly_correct.l"
-    DEPENDS win_flex "${FLEX_CASES_DIR}/posixly_correct.l"
-    COMMENT "flex: generating posixly_correct.c (POSIXLY_CORRECT=1)"
-    VERBATIM)
-add_executable(flextest_posixly_correct "${CMAKE_CURRENT_BINARY_DIR}/posixly_correct.c")
-target_link_libraries(flextest_posixly_correct PRIVATE winflexbison_common)
-target_include_directories(flextest_posixly_correct PRIVATE "${CMAKE_SOURCE_DIR}/flex/src")
-add_test(NAME flex.posixly_correct
-    COMMAND ${CMAKE_COMMAND}
-        -DTEST_EXE=$<TARGET_FILE:flextest_posixly_correct>
-        -P "${FLEX_RUNNER}")
-set_tests_properties(flex.posixly_correct PROPERTIES SKIP_RETURN_CODE 77 LABELS "flex")
-
-# ---------------------------------------------------------------------------
-# Phase 5d: cxx_yywrap — C++ scanner whose main() takes input file(s) as argv
-# (the .i3 case feeds the same input three times). Uses the C++ include/flag
-# workarounds from add_flex_cxx_test().
-add_custom_command(
-    OUTPUT  "${CMAKE_CURRENT_BINARY_DIR}/cxx_yywrap.cc"
-    COMMAND $<TARGET_FILE:win_flex> -+ --wincompat -o "cxx_yywrap.cc" "${FLEX_CASES_DIR}/cxx_yywrap.ll"
-    DEPENDS win_flex "${FLEX_CASES_DIR}/cxx_yywrap.ll"
-    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-    COMMENT "flex(c++): generating cxx_yywrap.cc"
-    VERBATIM)
-add_executable(flextest_cxx_yywrap "${CMAKE_CURRENT_BINARY_DIR}/cxx_yywrap.cc")
-target_include_directories(flextest_cxx_yywrap PRIVATE
-    "${CMAKE_SOURCE_DIR}/common/misc"
-    "${CMAKE_SOURCE_DIR}/flex/src")
-add_test(NAME flex.cxx_yywrap
-    COMMAND ${CMAKE_COMMAND}
-        -DTEST_EXE=$<TARGET_FILE:flextest_cxx_yywrap>
-        "-DARG1=${FLEX_CASES_DIR}/cxx_yywrap.txt"
-        "-DARG2=${FLEX_CASES_DIR}/cxx_yywrap.txt"
-        "-DARG3=${FLEX_CASES_DIR}/cxx_yywrap.txt"
-        -P "${FLEX_RUNNER}")
-set_tests_properties(flex.cxx_yywrap PROPERTIES SKIP_RETURN_CODE 77 LABELS "flex")
-
-# ---------------------------------------------------------------------------
-# Phase 5e: bison tests. Each links a bison-generated parser, a flex-generated
-# scanner, and a hand-written *_main.c. These exercise win_bison + win_flex
-# together, so they only register when the win_bison target is present.
-function(add_flex_bison_test name)
-    cmake_parse_arguments(T "" "" "EXTRA_COMPILE_OPTIONS;BISON_OPTIONS" ${ARGN})
-    set(pgen "${CMAKE_CURRENT_BINARY_DIR}/${name}_parser.c")
-    set(phdr "${CMAKE_CURRENT_BINARY_DIR}/${name}_parser.h")
-    add_custom_command(
-        OUTPUT  "${pgen}" "${phdr}"
-        COMMAND $<TARGET_FILE:win_bison> ${T_BISON_OPTIONS} -d -p test -o "${name}_parser.c" "${FLEX_CASES_DIR}/${name}_parser.y"
-        DEPENDS win_bison "${FLEX_CASES_DIR}/${name}_parser.y" ${WFB_BISON_SKELETONS}
-        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-        COMMENT "bison: generating ${name}_parser.c/.h"
-        VERBATIM)
-
-    set(sgen "${CMAKE_CURRENT_BINARY_DIR}/${name}_scanner.c")
-    set(shdr "${CMAKE_CURRENT_BINARY_DIR}/${name}_scanner.h")
-    add_custom_command(
-        OUTPUT  "${sgen}" "${shdr}"
-        COMMAND $<TARGET_FILE:win_flex> --wincompat -o "${name}_scanner.c" "${FLEX_CASES_DIR}/${name}_scanner.l"
-        DEPENDS win_flex "${FLEX_CASES_DIR}/${name}_scanner.l" "${phdr}"
-        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-        COMMENT "flex: generating ${name}_scanner.c/.h"
-        VERBATIM)
-
-    add_executable(flextest_${name} "${pgen}" "${sgen}" "${FLEX_CASES_DIR}/${name}_main.c")
-    target_link_libraries(flextest_${name} PRIVATE winflexbison_common)
-    target_include_directories(flextest_${name} PRIVATE
-        "${CMAKE_SOURCE_DIR}/flex/src"
-        "${CMAKE_CURRENT_BINARY_DIR}")
-    if(T_EXTRA_COMPILE_OPTIONS)
-        target_compile_options(flextest_${name} PRIVATE ${T_EXTRA_COMPILE_OPTIONS})
-    endif()
-    add_test(NAME flex.${name}
-        COMMAND ${CMAKE_COMMAND}
-            -DTEST_EXE=$<TARGET_FILE:flextest_${name}>
-            "-DINPUT=${FLEX_CASES_DIR}/${name}.txt"
-            -P "${FLEX_RUNNER}")
-    set_tests_properties(flex.${name} PROPERTIES SKIP_RETURN_CODE 77 LABELS "flex;bison")
-endfunction()
-
-if(TARGET win_bison)
-    # These three .y files are copies of upstream/flex/tests/ and still use the
-    # old `%pure-parser`, so win_bison warns twice for each: -Wdeprecated and
-    # the -Wother "rerun with --update" note. We do not run --update, because
-    # then the files would differ from upstream. Turn both warnings off here.
-    # Our own core_yylex_wrapper_parser.y was changed to `%define api.pure`
-    # instead. See docs/build-warnings-plan.md, Phase 5.
-    set(WFB_UPSTREAM_GRAMMAR_OPTIONS -Wno-deprecated -Wno-other)
-    add_flex_bison_test(bison_nr     BISON_OPTIONS ${WFB_UPSTREAM_GRAMMAR_OPTIONS})
-    add_flex_bison_test(bison_yylloc BISON_OPTIONS ${WFB_UPSTREAM_GRAMMAR_OPTIONS})
-    add_flex_bison_test(bison_yylval BISON_OPTIONS ${WFB_UPSTREAM_GRAMMAR_OPTIONS})
-
-    # Issue #8: size_t->int narrowing in yyuserAction()/yyfill() (C4267), and
-    # yylex macro redefinition under an intermediate wrapper layer (C4005).
-    # Only meaningful under MSVC (the warning numbers are MSVC-specific).
-    if(MSVC)
-        add_flex_bison_test(core_yylex_wrapper EXTRA_COMPILE_OPTIONS /we4267 /we4005)
-    else()
-        add_flex_bison_test(core_yylex_wrapper)
-    endif()
-endif()
-
-# ---------------------------------------------------------------------------
-# Phase 5f: tableopts — the table-compression matrix. One scanner per
-# table-option (-Ca -Ce ...) x threading (nr/r) x mode (opt/ser/ver), all from
-# tableopts.l4 (same main() contract as reject.l4). Upstream generates this
-# list with a shell script; we enumerate it directly in CMake (no sh needed)
-# and reuse add_flex_generated_test().
-set(FLEX_TABLEOPTS -Ca -Ce -Cf -CF -Cm -Cem -Cae -Caef -CaeF -Cam -Caem)
-
-foreach(opt ${FLEX_TABLEOPTS})
-    # Build a case-insensitively-unique label: -Cf and -CF (also -Caef/-CaeF)
-    # differ only in case and would collide as filenames on Windows. Insert '_'
-    # before each capital, then lowercase: Cf -> c_f... wait -> "_cf", CF -> "_c_f".
-    string(REGEX REPLACE "^-" "" optname "${opt}")
-    string(REGEX REPLACE "([A-Z])" "_\\1" optname "${optname}")
-    string(TOLOWER "${optname}" optname)
-    string(REGEX REPLACE "^_" "" optname "${optname}")
-    foreach(thread nr r)
-        set(rflag "")
-        set(rdef  "")
-        if(thread STREQUAL "r")
-            set(rflag --reentrant)
-            set(rdef  TEST_IS_REENTRANT)
-        endif()
-
-        # opt: no external tables.
-        add_flex_generated_test(tableopts_opt_${thread}_${optname}
-            SRC tableopts.l4  INPUT tableopts.txt
-            FLEXFLAGS --unsafe-no-m4-sect3-escape ${opt} ${rflag}
-            DEFINES   ${rdef})
-
-        # ser: serialized external tables (input on stdin, like upstream -r -t).
-        add_flex_generated_test(tableopts_ser_${thread}_${optname}
-            SRC tableopts.l4  INPUT tableopts.txt  TABLES STDIN_INPUT
-            FLEXFLAGS --unsafe-no-m4-sect3-escape ${opt} ${rflag}
-            DEFINES   TEST_HAS_TABLES_EXTERNAL ${rdef})
-
-        # ver: serialized + verified external tables.
-        add_flex_generated_test(tableopts_ver_${thread}_${optname}
-            SRC tableopts.l4  INPUT tableopts.txt  TABLES STDIN_INPUT
-            FLEXFLAGS --unsafe-no-m4-sect3-escape ${opt} ${rflag} --tables-verify
-            DEFINES   TEST_HAS_TABLES_EXTERNAL ${rdef})
-    endforeach()
-endforeach()
-
-# ---------------------------------------------------------------------------
-# Intentionally NOT adopted on MSVC (documented in spec 03):
+# Not adopted (documented in spec 03):
 #   pthread.pthread — needs a POSIX pthreads library.
-#   options.cn      — a shell (sh) option-conformance script, not a scanner.
+#   fallthrough.ft, bufsiz.bs, flexlexer_header.hdr, prefix_odr.odr,
+#   names_compat.nc — see the script tests above.

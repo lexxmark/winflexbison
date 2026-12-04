@@ -1,0 +1,89 @@
+
+
+
+
+m4_ifdef(M4_TEST_ENABLEDEBUG, define(`M4_TEST_INITHOOK', `flex_debug = 1;')) 
+
+
+
+
+
+
+%{
+#include "config.h"
+#include <stdio.h>
+%}
+/*
+ * This file is part of flex.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * Neither the name of the University nor the names of its contributors
+ * may be used to endorse or promote products derived from this software
+ * without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED `AS IS' AND WITHOUT ANY EXPRESS OR
+ * IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE.
+ */
+ /*
+  * Test yyless after yymore with array buffer representation.  What should happen is:
+  * 1. "foo" is matched by the first rule and saved by yymore().
+  * 2. "barbaz" is matched with token length 9, and yyless(4) keeps "foob".
+  * 3. "arbaz" is pushed back and matched by the third rule.
+  * 4. "x\n\n" is matched and saved by yymore(), then "qrs" is matched with
+  *    token length 6.  yyless(1) is shorter than the yymore() text, so the
+  *    rest of that text goes back to the input, as it does with %pointer.
+  *    The two newlines are matched again by the newline rule, and yylineno
+  *    must count them once.
+  * 5. "ab" is saved by yymore(), then "cdef" is matched with token length 6.
+  *    yyless(4) is called from section 3, which has its own form of yyless(),
+  *    and keeps "abcd".  "ef" is pushed back and matched.
+  * 6. "m\n\n" is saved by yymore(), then "opq" is matched.  The section 3
+  *    yyless(1) is shorter than the yymore() text, with the same result as
+  *    case 4.
+  */
+
+%array
+%option nounput noyywrap yylineno warn nodefault noinput
+%{
+static void less_fn(int n);
+static int newlines;
+%}
+%%
+foo	{yymore();}
+barbaz	{yyless(4); if (yyleng != 4 || yytext[3] != 'b') {fprintf(stderr,"ASSERT FAILED: yyless(4).\n"); exit(1);}}
+arbaz	{if (!(yyleng == 5)) {fprintf(stderr,"ASSERT FAILED: %d:\"%s\"\n", yylineno, yytext); exit(1);}}
+x\n\n	{yymore();}
+qrs	{if (yyleng > 3) {yyless(1); if (yyleng != 1 || yytext[0] != 'x') {fprintf(stderr,"ASSERT FAILED: yyless(1).\n"); exit(1);}} else if (yylineno != 4 || newlines != 3) {fprintf(stderr,"ASSERT FAILED: yylineno %d, newlines %d.\n", yylineno, newlines); exit(1);}}
+ab	{yymore();}
+cdef	{less_fn(4); if (yyleng != 4 || yytext[3] != 'd') {fprintf(stderr,"ASSERT FAILED: section 3 yyless(4).\n"); exit(1);}}
+ef	{if (!(yyleng == 2)) {fprintf(stderr,"ASSERT FAILED: %d:\"%s\"\n", yylineno, yytext); exit(1);}}
+m\n\n	{yymore();}
+opq	{if (yyleng > 3) {less_fn(1); if (yyleng != 1 || yytext[0] != 'm') {fprintf(stderr,"ASSERT FAILED: section 3 yyless(1).\n"); exit(1);}} else if (yylineno != 8 || newlines != 7) {fprintf(stderr,"ASSERT FAILED: section 3 yylineno %d, newlines %d.\n", yylineno, newlines); exit(1);}}
+\n	{++newlines;}
+.	{fprintf(stderr,"TEST FAILED: %d:\"%s\".\n", yylineno, yytext); exit(1);}
+%%
+static void less_fn(int n)
+{
+    yyless(n);
+}
+int main (int argc, char **argv)
+{
+    yyin = stdin;
+    yyout = stdout;
+    while( yylex() != YY_NULL )
+    {
+    }
+    printf("TEST RETURNING OK.\n");
+    return 0;
+}
