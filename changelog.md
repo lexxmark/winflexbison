@@ -4,6 +4,9 @@
   * 2.4.x versions include bison version 2.7
   * 2.5.x versions include bison version 3.x
   
+### unreleased
+  * fixed win_bison --html crashing when xsltproc is on PATH
+
 ### version 2.5.26
   * win_bison writes LF again, not CRLF, in generated parsers, headers,
     .output reports and .dot graphs. 2.5.16 did this; the bison update in
