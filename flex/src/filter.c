@@ -1,5 +1,7 @@
 /* filter - postprocessing of flex output through filters */
 
+/* SPDX-License-Identifier: BSD-3-Clause-flex */
+
 /*  This file is part of flex. */
 
 /*  Redistribution and use in source and binary forms, with or without */
@@ -22,7 +24,6 @@
 /*  PURPOSE. */
 
 #include "flexdef.h"
-#include "pid_tempname.h"
 static const char * check_4_gnu_m4 =
     "m4_dnl ifdef(`__gnu__', ,"
     "`errprint(Flex requires GNU M4. Set the PATH or set the M4 environment variable to its path name.)"
@@ -32,58 +33,6 @@ static const char * check_4_gnu_m4 =
 /** global chain. */
 struct filter *output_chain = NULL;
 
-#include <fcntl.h>
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <stdio.h>
-#include <process.h>
-#include <io.h>
-
-/* Adds temporary dir if environment variable FLEX_TMP_DIR is set */
-char* add_tmp_dir(const char* tmp_file_name)
-{
-	char* new_tmp_file_name = 0;
-	size_t tmp_dir_len = 0;
-	size_t len = 0;
-	char const *tmp_dir = getenv ("FLEX_TMP_DIR");
-
-	if (!tmp_dir)
-		return _strdup(tmp_file_name);
-
-	tmp_dir_len = strlen(tmp_dir);
-	len = tmp_dir_len + strlen(tmp_file_name) + 2; // two extra chars: '\' between dir and file name and '\0' at the end
-	new_tmp_file_name = (char*)malloc(len*sizeof(char));
-	if (tmp_dir[tmp_dir_len-1] == '\\' || tmp_dir[tmp_dir_len-1] == '/')
-		sprintf(new_tmp_file_name, "%s%s", tmp_dir, tmp_file_name);
-	else
-		sprintf(new_tmp_file_name, "%s\\%s", tmp_dir, tmp_file_name);
-
-	return new_tmp_file_name;
-}
-
-/* Create a temporary file with a unique name (pid_tempname, honoring
-   FLEX_TMP_DIR/TEMP) for the given prefix.  It is opened delete-on-close via the
-   MSVC "D" mode flag, so the CRT removes it automatically when the last handle
-   is closed — no name tracking or explicit unlink is needed, and cleanup also
-   happens on abnormal exit.  Used only as a FILE* buffer between filters, so the
-   name never has to be reopened. */
-FILE* mkstempFILE (char *pref, const char *mode)
-{
-	char dmode[16];
-	const char* name;
-
-	if (!pref || !*pref)
-		return NULL;
-
-	name = pid_tempname(pref);
-	if (!name)
-		return NULL;
-
-	snprintf(dmode, sizeof dmode, "%sD", mode);
-	return fopen(name, dmode);
-}
-
-#if 0
 /* Allocate and initialize an external filter.
  * @param chain the current chain or NULL for new chain
  * @param cmd the command to execute.
@@ -100,10 +49,10 @@ struct filter *filter_create_ext (struct filter *chain, const char *cmd,
 	va_list ap;
 
 	/* allocate and initialize new filter */
-	f = malloc(sizeof(struct filter));
+	f = calloc(sizeof(struct filter), 1);
 	if (!f)
-		flexerror(_("malloc failed (f) in filter_create_ext"));
-	memset (f, 0, sizeof (*f));
+		lerr_fatal (_("memory allocation failed in %s()"),
+			    "filter_create_ext");
 	f->filter_func = NULL;
 	f->extra = NULL;
 	f->next = NULL;
@@ -121,7 +70,8 @@ struct filter *filter_create_ext (struct filter *chain, const char *cmd,
 	max_args = 8;
 	f->argv = malloc(sizeof(char *) * (size_t) (max_args + 1));
 	if (!f->argv)
-		flexerror(_("malloc failed (f->argv) in filter_create_ext"));
+		lerr_fatal (_("memory allocation failed in %s()"),
+			    "filter_create_ext");
 	f->argv[f->argc++] = cmd;
 
 	va_start (ap, cmd);
@@ -137,7 +87,7 @@ struct filter *filter_create_ext (struct filter *chain, const char *cmd,
 	va_end (ap);
 	return f;
 }
-#endif
+
 /* Allocate and initialize an internal filter.
  * @param chain the current chain or NULL for new chain
  * @param filter_func The function that will perform the filtering.
@@ -153,15 +103,13 @@ struct filter *filter_create_int (struct filter *chain,
 	struct filter *f;
 
 	/* allocate and initialize new filter */
-	f = malloc(sizeof(struct filter));
+	f = calloc(sizeof(struct filter), 1);
 	if (!f)
-		flexerror(_("malloc failed in filter_create_int"));
-	memset (f, 0, sizeof (*f));
+		lerr_fatal (_("memory allocation failed in %s()"),
+			    "filter_create_int");
 	f->next = NULL;
 	f->argc = 0;
 	f->argv = NULL;
-	f->in_file = NULL;
-	f->out_file = NULL;
 
 	f->filter_func = filter_func;
 	f->extra = extra;
@@ -180,60 +128,8 @@ struct filter *filter_create_int (struct filter *chain,
  *  @param chain The head of the chain.
  *  @return true on success.
  */
-bool filter_apply_chain (struct filter * chain, FILE* in_file, FILE* out_file)
+bool filter_apply_chain (struct filter * chain)
 {
-	char out_file_name[] = "~0_flex_";
-	FILE* mid_out_file = NULL;
-	int r;
-	bool result = true;
-
-	/* nothing to do */
-	if (!chain)
-		return true;
-
-	/* setup in/out files*/
-	chain->in_file = in_file;
-	if (chain->next)
-	{
-		++out_file_name[1];
-		mid_out_file = mkstempFILE(out_file_name, "wb+");
-		if (!mid_out_file)
-			flexerror (_("fail create temp file"));
-
-		chain->out_file = mid_out_file;
-	}
-	else
-	{
-		chain->out_file = out_file;
-	}
-
-	/* run current filter */
-	if (!chain->filter_func)
-		flexerror (_("fail call filter"));
-
-	r = chain->filter_func (chain);
-
-	if (r == -1)
-		flexfatal (_("filter_func failed"));
-
-	if (chain->next)
-	{
-		if (fseek(chain->out_file, 0, SEEK_SET) != 0)
-			flexerror(_("fseek failed"));
-
-		/* go to next filter */
-		result = filter_apply_chain(chain->next, chain->out_file, out_file);
-	}
-
-	/* close temp file */
-	if (mid_out_file)
-	{
-		if (fclose(mid_out_file))
-			lerr(_("error close out file '%c'"), out_file_name[1]);
-	}
-
-	return result;
-#if 0
 	int     pid, pipes[2];
 
 
@@ -269,27 +165,27 @@ bool filter_apply_chain (struct filter * chain, FILE* in_file, FILE* out_file)
          * to sync the stream. This is a Hail Mary situation. It seems to work.
          */
 		close (pipes[1]);
-clearerr(stdin);
+		clearerr(stdin);
 		if (dup2 (pipes[0], fileno (stdin)) == -1)
-			flexfatal (_("dup2(pipes[0],0)"));
+			lerr_fatal (_("%s failed"), "dup2(pipes[0],0)");
 		close (pipes[0]);
-        fseek (stdin, 0, SEEK_CUR);
-        ungetc(' ', stdin); /* still an evil hack, but one that works better */
-        (void)fgetc(stdin); /* on NetBSD than the fseek attempt does */
+		fseek (stdin, 0, SEEK_CUR);
+		ungetc(' ', stdin); /* still an evil hack, but one that works better */
+		(void)fgetc(stdin); /* on NetBSD than the fseek attempt does */
 
 		/* run as a filter, either internally or by exec */
 		if (chain->filter_func) {
 			int     r;
 
 			if ((r = chain->filter_func (chain)) == -1)
-				flexfatal (_("filter_func failed"));
+				lerr_fatal (_("%s failed"), "filter_func");
 			FLEX_EXIT (0);
 		}
 		else {
 			execvp (chain->argv[0],
 				(char **const) (chain->argv));
-            lerr_fatal ( _("exec of %s failed"),
-                    chain->argv[0]);
+			lerr_fatal ( _("exec of %s failed"),
+				     chain->argv[0]);
 		}
 
 		FLEX_EXIT (1);
@@ -298,12 +194,11 @@ clearerr(stdin);
 	/* Parent */
 	close (pipes[0]);
 	if (dup2 (pipes[1], fileno (stdout)) == -1)
-		flexfatal (_("dup2(pipes[1],1)"));
+		lerr_fatal (_("%s failed"), "dup2(pipes[1],1)");
 	close (pipes[1]);
-    fseek (stdout, 0, SEEK_CUR);
+	fseek (stdout, 0, SEEK_CUR);
 
 	return true;
-#endif
 }
 
 /** Truncate the chain to max_len number of filters.
@@ -338,12 +233,10 @@ int filter_tee_header (struct filter *chain)
 	 * header file at the same time.
 	 */
 
-	const int readsz = 512;
-	char   *buf;
+	char    buf[512];
 	int     to_cfd = -1;
 	FILE   *to_c = NULL, *to_h = NULL;
 	bool    write_header;
-	FILE* header_out_file = NULL;
 
 	write_header = (chain->extra != NULL);
 
@@ -352,65 +245,42 @@ int filter_tee_header (struct filter *chain)
 	 * stdout, and fork the rest of the chain again.
 	 */
 
-     /*
 	if ((to_cfd = dup (1)) == -1)
-		flexfatal (_("dup(1) failed"));
+		lerr_fatal (_("%s failed"), "dup(1)");
 	to_c = fdopen (to_cfd, "w");
-    */
-	if (!chain->out_file)
-		flexfatal (_("out_file failed"));
-
-	if (!chain->in_file)
-		flexfatal (_("in_file failed"));
-
-	to_c = chain->out_file;
 
 	if (write_header) {
-        /*
 		if (freopen ((char *) chain->extra, "w", stdout) == NULL)
-			flexfatal (_("freopen(headerfilename) failed"));
+			lerr_fatal (_("%s failed"), "freopen(headerfilename)");
 
 		filter_apply_chain (chain->next);
 		to_h = stdout;
-        */
-		to_h = mkstempFILE("~flex_hdr_", "wb+");
-		if (!to_h)
-			flexfatal (_("fopen(headerfilename) failed"));
 	}
 
 	/* Now to_c is a pipe to the C branch, and to_h is a pipe to the H branch.
 	 */
 
 	if (write_header) {
-        fputs (check_4_gnu_m4, to_h);
+		fputs (check_4_gnu_m4, to_h);
 		fputs ("m4_changecom`'m4_dnl\n", to_h);
 		fputs ("m4_changequote`'m4_dnl\n", to_h);
-		fputs ("m4_changequote([[,]])[[]]m4_dnl\n", to_h);
-	    fputs ("m4_define([[M4_YY_NOOP]])[[]]m4_dnl\n", to_h);
-		fputs ("m4_define( [[M4_YY_IN_HEADER]],[[]])m4_dnl\n",
-		       to_h);
-		fprintf (to_h, "#ifndef %sHEADER_H\n", prefix);
-		fprintf (to_h, "#define %sHEADER_H 1\n", prefix);
-		fprintf (to_h, "#define %sIN_HEADER 1\n\n", prefix);
+	fputs ("m4_changequote([[,]])[[]]m4_dnl\n", to_h);
+		fputs ("m4_define([[M4_YY_NOOP]])[[]]m4_dnl\n", to_h);
+		fputs ("m4_define([[M4_YY_IN_HEADER]],[[]])m4_dnl\n", to_h);
 		fprintf (to_h,
-			 "m4_define( [[M4_YY_OUTFILE_NAME]],[[%s]])m4_dnl\n",
-			 headerfilename ? headerfilename : "<stdout>");
-
+			 "m4_define( [[M4_YY_OUTFILE_NAME]],[[[[%s]]]])m4_dnl\n",
+			 env.headerfilename != NULL ? env.headerfilename : "<stdout>");
 	}
 
-    fputs (check_4_gnu_m4, to_c);
+	fputs (check_4_gnu_m4, to_c);
 	fputs ("m4_changecom`'m4_dnl\n", to_c);
 	fputs ("m4_changequote`'m4_dnl\n", to_c);
 	fputs ("m4_changequote([[,]])[[]]m4_dnl\n", to_c);
 	fputs ("m4_define([[M4_YY_NOOP]])[[]]m4_dnl\n", to_c);
-	fprintf (to_c, "m4_define( [[M4_YY_OUTFILE_NAME]],[[%s]])m4_dnl\n",
-		 outfilename ? outfilename : "<stdout>");
+	fprintf (to_c, "m4_define( [[M4_YY_OUTFILE_NAME]],[[[[%s]]]])m4_dnl\n",
+		 env.outfilename != NULL ? env.outfilename : "<stdout>");
 
-	buf = malloc((size_t) readsz);
-	if (!buf)
-		flexerror(_("malloc failed in filter_tee_header"));
-	//while (fgets(buf, readsz, stdin)) {
-	while (fgets(buf, readsz, chain->in_file)) {
+	while (fgets (buf, sizeof buf, stdin)) {
 		fputs (buf, to_c);
 		if (write_header)
 			fputs (buf, to_h);
@@ -420,71 +290,44 @@ int filter_tee_header (struct filter *chain)
 		fprintf (to_h, "\n");
 
 		/* write a fake line number. It will get fixed by the linedir filter. */
-		if (gen_line_dirs)
-			fprintf (to_h, "#line 4000 \"M4_YY_OUTFILE_NAME\"\n");
+		if (ctrl.gen_line_dirs)
+			line_directive_out (to_h, NULL, 4000);
 
-		fprintf (to_h, "#undef %sIN_HEADER\n", prefix);
-		fprintf (to_h, "#endif /* %sHEADER_H */\n", prefix);
-		fputs ("m4_undefine( [[M4_YY_IN_HEADER]])m4_dnl\n", to_h);
-
+		/* Leave header mode only after all input, including section 3,
+		 * has been copied, so code guarded by OUT_BEGIN_CODE() stays
+		 * out of the header.
+		 */
+		fputs ("m4_undefine([[M4_YY_IN_HEADER]])m4_dnl\n", to_h);
 		fflush (to_h);
-		if (ferror(to_h))
-			lerr(_("error writing output file %s"),
-			(char *)chain->extra);
-		else
-		{
-			if (fseek(to_h, 0, SEEK_SET))
-				flexerror(_("fseek failed"));
+		if (ferror (to_h))
+			lerr (_("error writing output file %s"),
+				(char *) chain->extra);
 
-			header_out_file = fopen((char *)chain->extra, "wb");
-			if (!header_out_file)
-				flexfatal(_("fopen(headerfilename) failed"));
-
-			/* make branch for header file */
-			filter_apply_chain(chain->next, to_h, header_out_file);
-
-			/* cleanup */
-			if (fclose(to_h))
-				lerr(_("error closing output file 1 %s"),
-				(char *)chain->extra);
-
-			if (fclose(header_out_file))
-				lerr(_("error closing output file 2 %s"),
-				(char *)chain->extra);
-		}
+		else if (fclose (to_h))
+			lerr (_("error closing output file %s"),
+				(char *) chain->extra);
 	}
 
 	fflush (to_c);
 	if (ferror (to_c))
 		lerr (_("error writing output file %s"),
-			outfilename ? outfilename : "<stdout>");
-/*
+			env.outfilename != NULL ? env.outfilename : "<stdout>");
+
 	else if (fclose (to_c))
 		lerr (_("error closing output file %s"),
-			outfilename ? outfilename : "<stdout>");
+			env.outfilename != NULL ? env.outfilename : "<stdout>");
 
 	while (wait (0) > 0) ;
 
 	FLEX_EXIT (0);
 	return 0;
-    */
-	return 0;
 }
 
-extern int main_m4 (int argc, char *const *argv, FILE* in, FILE* out);
-
-int filter_m4_p (struct filter *chain)
+static bool is_blank_line (const char *str)
 {
-    char const *argv[10];
-    int i = 0;
-
-    argv[i++] = "M4";
-    argv[i++] = "-P";
-    argv[i++] = NULL;
-
-	/* main_m4 takes m4's own "char *const *argv" signature, so cast away the
-	   const on the array elements; main_m4 does not write through it. */
-	return main_m4 (i-1, (char *const *) argv, chain->in_file, chain->out_file);
+	while (isspace(*str))
+		str++;
+	return (*str == '\0');
 }
 
 /** Adjust the line numbers in the #line directives of the generated scanner.
@@ -495,8 +338,9 @@ int filter_m4_p (struct filter *chain)
  */
 int filter_fix_linedirs (struct filter *chain)
 {
-	char   *buf;
-	const size_t readsz = 512;
+	char   buf[4096];
+	const char *cp;
+	const size_t readsz = sizeof buf;
 	int     lineno = 1;
 	bool    in_gen = true;	/* in generated code */
 	bool    last_was_blank = false;
@@ -504,17 +348,16 @@ int filter_fix_linedirs (struct filter *chain)
 	if (!chain)
 		return 0;
 
-	buf = malloc(readsz);
-	if (!buf)
-		flexerror(_("malloc failed in filter_fix_linedirs"));
-
-	while (fgets (buf, (int) readsz, chain->in_file/*stdin*/)) {
+	while (fgets (buf, (int) readsz, stdin)) {
 
 		regmatch_t m[10];
 
-		/* Check for #line directive. */
-		if (buf[0] == '#'
-			&& regexec (&regex_linedir, buf, 3, m, 0) == 0) {
+		/* Check for directive. Note wired-in assumption:
+		 * field reference 1 is line number, 2 is filename.
+		 */
+		if (ctrl.traceline_re != NULL &&
+		    ctrl.traceline_template != NULL &&
+		    regexec (&regex_linedir, buf, 3, m, 0) == 0) {
 
 			char   *fname;
 
@@ -522,10 +365,10 @@ int filter_fix_linedirs (struct filter *chain)
 			fname = regmatch_dup (&m[2], buf);
 
 			if (strcmp (fname,
-				outfilename ? outfilename : "<stdout>")
+				env.outfilename != NULL ? env.outfilename : "<stdout>")
 					== 0
 			 || strcmp (fname,
-			 	headerfilename ? headerfilename : "<stdout>")
+			 	env.headerfilename != NULL ? env.headerfilename : "<stdout>")
 					== 0) {
 
 				char    *s1, *s2;
@@ -534,7 +377,8 @@ int filter_fix_linedirs (struct filter *chain)
 				s1 = fname;
 				s2 = filename;
 
-				while ((s2 - filename) < (MAXLINE - 1) && *s1) {
+				/* Leave room for a possible escape byte and the terminator. */
+				while ((s2 - filename) < (MAXLINE - 2) && *s1) {
 					/* Escape the backslash */
 					if (*s1 == '\\')
 						*s2++ = '\\';
@@ -549,8 +393,9 @@ int filter_fix_linedirs (struct filter *chain)
 
 				/* Adjust the line directives. */
 				in_gen = true;
-				snprintf (buf, readsz, "#line %d \"%s\"\n",
-					  lineno, filename);
+				snprintf (buf, readsz, ctrl.traceline_template,
+					  lineno + 1, filename);
+				strncat(buf, "\n", sizeof(buf)-1);
 			}
 			else {
 				/* it's a #line directive for code we didn't write */
@@ -562,9 +407,7 @@ int filter_fix_linedirs (struct filter *chain)
 		}
 
 		/* squeeze blank lines from generated code */
-		else if (in_gen
-			 && regexec (&regex_blank_line, buf, 0, NULL,
-				     0) == 0) {
+		else if (in_gen && is_blank_line(buf)) {
 			if (last_was_blank)
 				continue;
 			else
@@ -576,18 +419,18 @@ int filter_fix_linedirs (struct filter *chain)
 			last_was_blank = false;
 		}
 
-		fputs (buf, chain->out_file/*stdout*/);
+		fputs (buf, stdout);
 		lineno++;
 	}
-	fflush (chain->out_file/*stdout*/);
-	if (ferror (chain->out_file/*stdout*/))
+	fflush (stdout);
+	if (ferror (stdout))
 		lerr (_("error writing output file %s"),
-			outfilename ? outfilename : "<stdout>");
-/*
+			env.outfilename != NULL ? env.outfilename : "<stdout>");
+
 	else if (fclose (stdout))
 		lerr (_("error closing output file %s"),
-			outfilename ? outfilename : "<stdout>");
-*/
+			env.outfilename != NULL ? env.outfilename : "<stdout>");
+
 	return 0;
 }
 
