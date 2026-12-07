@@ -7,10 +7,10 @@
 #define PACKAGE "flex"
 #define PACKAGE_NAME "the fast lexical analyser generator"
 #define PACKAGE_TARNAME "flex"
-#define PACKAGE_VERSION "2.7.16"
-#define PACKAGE_STRING "the fast lexical analyser generator 2.7.16"
+#define PACKAGE_VERSION "2.7.17"
+#define PACKAGE_STRING "the fast lexical analyser generator 2.7.17"
 #define PACKAGE_BUGREPORT "flex-help@lists.sourceforge.net"
-#define VERSION "2.7.16"
+#define VERSION "2.7.17"
 
 #define HAVE_DECL___FUNC__ 1
 #define HAVE_LIMITS_H 1

@@ -1,4 +1,4 @@
-# Flex test suite, adapted from upstream flex 2.7.16's tests/ and kept
+# Flex test suite, adapted from upstream flex 2.7.17's tests/ and kept
 # version-matched with the vendored flex under flex/src. See
 # docs/specs/03-test-adoption/spec.md.
 #
@@ -217,6 +217,8 @@ set(FLEX_C_TESTS
     declared_yyinput
     declared_yyinput_r
     declared_yyunput
+    noyyread
+    noyyread_r
     buf_size_section1
     fatal_error_name
     user_yy_functions
@@ -317,7 +319,8 @@ wfb_add_flex_test(lineno_generated SCANNERS "${lineno_out}")
 # C++ tests: .ll is a real C++ scanner (yyFlexLexer); .lll is C output built as
 # C++. Most carry their own main() in section 3.
 foreach(name
-        cxx_yyunput_member cxx_yydecl_yyclass cxx_nodefault cxx_basic
+        cxx_yyunput_member cxx_yydecl_yyclass cxx_nodefault cxx_yy_input
+        noyyread_cxx cxx_basic
         cxx_buffer_stack cxx_buffer_typedef_legacy cxx_legacy_members
         cxx_reject cxx_restart)
     wfb_add_flex_test(${name} SCANNERS ${name}.ll)

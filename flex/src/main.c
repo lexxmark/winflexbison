@@ -1041,7 +1041,7 @@ void flexinit (int argc, char **argv)
 			break;
 
 		    case OPT_VERSION:
-			/* winflexbison: "win_flex.exe 2.7.16", as before 2.7: CMake's
+			/* winflexbison: "win_flex.exe 2.7.17", as before 2.7: CMake's
 			 * FindFLEX finds the version after the executable's own name. */
 			printf ("%s %s\n", program_name, flex_version);
 			FLEX_EXIT (0);

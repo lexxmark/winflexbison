@@ -97,7 +97,7 @@
   "",
   "const int YY_FLEX_MAJOR_VERSION = 2;",
   "const int YY_FLEX_MINOR_VERSION = 7;",
-  "const int YY_FLEX_SUBMINOR_VERSION = 16;",
+  "const int YY_FLEX_SUBMINOR_VERSION = 17;",
   "",
   "/* STARTS platform-specific and compiler-specific definitions. */",
   "",
