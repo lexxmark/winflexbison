@@ -136,14 +136,15 @@ set:
 - **165** (`skeletons.at`) — Complaining during macro argument expansion.
 - **166** (`skeletons.at`) — Fatal errors make M4 exit immediately.
 
-*Upstream skeleton bug, newly detected here*:
-- **764** (`glr-regression.at`, `glr2.cc`) — the **generated** parser trips a
-  libstdc++ assertion, `vector<bool>::operator[]` with `__n >= size()`. That is a
-  genuine out-of-bounds access in upstream bison 3.8.2's `glr2.cc` skeleton, not
-  a port regression: it happens under WSL too, silently, because Ubuntu's g++
-  builds without `_GLIBCXX_ASSERTIONS` while MSYS2's enables them by default.
-  **Do not silence it by disabling assertions** — detecting this is coverage the
-  WSL runner never had. Worth reporting upstream.
+*Upstream skeleton bug, fixed here (no longer an xfail)*:
+- **764** (`glr-regression.at`, `glr2.cc`) — the **generated** parser tripped a
+  libstdc++ assertion, `vector<bool>::operator[]` with `__n >= size()`: a real
+  out-of-bounds access in upstream bison 3.8.2's `glr2.cc`. It happened under WSL
+  too, silently, because Ubuntu's g++ builds without `_GLIBCXX_ASSERTIONS` while
+  MSYS2's enables them by default. Already known upstream (bug-bison 2021-12, patch
+  on bison-patches 2024-07, never applied); the port carries that patch now — see
+  catalog 6m. **Do not silence assertions** if it comes back: this group is the
+  only test that catches it.
 
 *Unexplained*:
 - **124** (`output.at`, `api.location.file="$at_dir/…"`) — fails on MSYS2 and
@@ -166,5 +167,6 @@ The adjusted summary prints `expected failures (xfail): …` and
 The harness drives win_bison over all 776 groups with the C/C++ compile tiers
 live. Normalization plus a series of win_bison fixes (caret binary read, binary
 output files, b4_cat `_m4eof`, `/utf-8` glyphs, fixit backup, `/dev/null` → `NUL`
-in `xfopen`) took failures from ~200 down to the twelve documented xfails above.
+in `xfopen`) took failures from ~200 down to the twelve documented xfails above;
+the `glr2.cc` backport (764) then made it eleven.
 See `docs/specs/03-test-adoption/spec.md` (BISON) for the phased plan.

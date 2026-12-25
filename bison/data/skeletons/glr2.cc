@@ -1080,7 +1080,10 @@ namespace
     {
       size_t k = yyk.uget ();
       if (yystates[k] != YY_NULLPTR)
-        yylastDeleted = yystates[k];
+        {
+          yylastDeleted = yystates[k];
+          yylookaheadNeedLastDeleted = yylookaheadNeeds[k];
+        }
       yystates[k] = YY_NULLPTR;
     }
 
@@ -1093,6 +1096,7 @@ namespace
       if (yylastDeleted == YY_NULLPTR || !yystates.empty ())
         return;
       yystates.push_back (yylastDeleted);
+      yylookaheadNeeds.push_back (yylookaheadNeedLastDeleted);
       YYCDEBUG << "Restoring last deleted stack as stack #0.\n";
       clearLastDeleted ();
     }
@@ -1102,6 +1106,7 @@ namespace
     void
     yyremoveDeletes ()
     {
+      YYASSERT(yystates.size () == yylookaheadNeeds.size ());
       size_t newsize = yystates.size ();
       /* j is the number of live stacks we have seen.  */
       for (size_t i = 0, j = 0; j < newsize; ++i)
@@ -1160,6 +1165,7 @@ namespace
 
     /** The last stack we invalidated.  */
     glr_state* yylastDeleted;
+    bool yylookaheadNeedLastDeleted;
   }; // class glr_state_set
 } // namespace
 

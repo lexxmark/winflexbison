@@ -273,14 +273,12 @@ LOC
 # README). It was briefly delisted on the strength of a partial run that showed
 # it passing; full runs contradict that.
 #
-# 764 (glr-regression.at, glr2.cc) trips a libstdc++ assertion inside the
-# GENERATED parser: vector<bool>::operator[] with __n >= size(). That is a real
-# out-of-bounds access in upstream bison 3.8.2's glr2.cc skeleton, not a port
-# regression -- it happens under WSL too, silently, because Ubuntu's g++ builds
-# without _GLIBCXX_ASSERTIONS while MSYS2's enables them by default. Do NOT
-# "fix" this by disabling assertions: catching it is free coverage we did not
-# have before. Worth reporting upstream.
-BISON_XFAIL="${BISON_XFAIL-4 78 124 149 150 152 154 159 160 165 166 764}"
+# 764 (glr-regression.at, glr2.cc) used to be here: the generated parser read
+# a vector<bool> out of bounds, which MSYS2's g++ catches with
+# _GLIBCXX_ASSERTIONS. It is an upstream bison 3.8.2 bug; the port now carries
+# the fix (catalog 6m). If 764 fails again, the patch was lost -- do NOT hide it
+# by disabling assertions.
+BISON_XFAIL="${BISON_XFAIL-4 78 124 149 150 152 154 159 160 165 166}"
 
 # Run in parallel by default. The suite is almost pure process-spawn cost --
 # ~17,600 checks, and MSYS2 emulates fork() by copying the process image, so
