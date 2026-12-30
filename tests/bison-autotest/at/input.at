@@ -1,6 +1,7 @@
 # Checking the Bison reader.                    -*- Autotest -*-
 
-# Copyright (C) 2002-2015, 2018-2021 Free Software Foundation, Inc.
+# Copyright (C) 2002-2015, 2018-2022, 2025-2026 Free Software
+# Foundation, Inc.
 
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -1888,6 +1889,38 @@ input.y: warning: fix-its can be applied.  Rerun with option '--update'. [-Wothe
 AT_CLEANUP
 
 
+## ---------------- ##
+## Rule for YYEOF.  ##
+## ---------------- ##
+
+AT_SETUP([Rule for YYEOF])
+
+# We crashed when rules were given on YYEOF.
+# https://github.com/akimd/bison/issues/92.
+
+AT_DATA([input1.y],
+[[%%
+start: YYEOF;
+YYEOF: 'x';
+]])
+
+AT_BISON_CHECK([input1.y], [1], [],
+[[input1.y:3.1-5: error: rule given for YYEOF, which is a token
+]])
+
+# This is ok, YYEOF is not special.
+AT_DATA([input2.y],
+[[%token MYEOF 0
+%%
+start: YYEOF;
+YYEOF: 'x';
+]])
+
+AT_BISON_CHECK([input2.y])
+
+AT_CLEANUP
+
+
 ## --------------------- ##
 ## %prec takes a token.  ##
 ## --------------------- ##
@@ -3247,6 +3280,42 @@ AT_TEST([-M foo], [foo], [<command line>:4])
 AT_TEST([--file-prefix-map foo], [foo], [<command line>:4])
 AT_TEST([-M foo=bar -M baz], [baz], [<command line>:6])
 AT_TEST([-M foo= -M baz], [baz], [<command line>:6])
+
+m4_popdef([AT_TEST])
+
+AT_CLEANUP
+
+
+## --------------- ##
+## -Dcex.timeout.  ##
+## --------------- ##
+
+AT_SETUP([[-Dcex.timeout]])
+
+AT_KEYWORDS([cex])
+
+# AT_TEST(OPTIONS)
+# ----------------
+m4_pushdef([AT_TEST],
+[AT_DATA([[input.y]],
+[[
+%%
+exp: %empty;
+]])
+AT_BISON_CHECK([[$1 input.y]], [[$2]], [[]], [m4_ifvaln([$3], [$3])])
+])
+
+# It's ok to define the timeout even if we don't run -Wcex.
+AT_TEST([-Dcex.timeout=1], [0])
+AT_TEST([-Dcex.timeout=1 -Wcex], [0])
+AT_TEST([-Dcex.timeout=1.5 -Wcex], [0])
+# No time at all.  Not really wrong.
+AT_TEST([-Dcex.timeout=0 -Wcex], [0])
+
+AT_TEST([-Dcex.timeout=foo -Wcex], [1],
+        [[<command line>:3: error: invalid value for %define variable 'cex.timeout': 'foo']])
+AT_TEST([-Dcex.timeout=-1.5 -Wcex], [1],
+        [[<command line>:3: error: invalid value for %define variable 'cex.timeout': '-1.5']])
 
 m4_popdef([AT_TEST])
 

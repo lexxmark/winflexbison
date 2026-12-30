@@ -193,7 +193,7 @@ build_script:
 # testing the toolchain/platform/configuration that cell represents. It is NOT
 # run in the autotest job, which would only repeat the x64/Release cell.
 #
-# The autotest job runs the bison GNU Autotest (776 groups) instead. run.sh is
+# The autotest job runs the bison GNU Autotest (779 groups) instead. run.sh is
 # invoked by absolute path rather than after a `cd`: a login shell (-l, needed so
 # MSYSTEM=MINGW64 puts the compilers on PATH) starts in the MSYS2 home directory
 # and discards whatever directory cmd was in. run.sh derives everything else from

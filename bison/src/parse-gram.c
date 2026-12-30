@@ -2,8 +2,8 @@
 
 /* Bison implementation for Yacc-like parsers in C
 
-   Copyright (C) 1984, 1989-1990, 2000-2015, 2018-2021 Free Software Foundation,
-   Inc.
+   Copyright (C) 1984, 1989-1990, 2000-2015, 2018-2022, 2025-2026 Free Software
+   Foundation, Inc.
 
    This program is free software: you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -64,7 +64,7 @@
 #define YYPULL 1
 
 /* "%code top" blocks.  */
-#line 35 "src/parse-gram.y"
+#line 36 "src/parse-gram.y"
 
   /* On column 0 to please syntax-check.  */
 #include <config.h>
@@ -218,7 +218,7 @@ typedef enum yysymbol_kind_t yysymbol_kind_t;
 
 
 /* Unqualified %code blocks.  */
-#line 41 "src/parse-gram.y"
+#line 42 "src/parse-gram.y"
 
   #include "system.h"
 
@@ -276,8 +276,12 @@ typedef enum yysymbol_kind_t yysymbol_kind_t;
      string from the scanner (should be CODE). */
   static char const *translate_code_braceless (char *code, location loc);
 
+  /* Is FILE a valid output file name?  */
+  static bool valid_output_file_name (char const *file);
+
   /* Handle a %header directive.  */
   static void handle_header (location const *loc, char const *value);
+  /* Whether a %output/%header file name is safe (no path separator).  */
   static bool valid_output_file_name (char const *file);
 
   /* Handle a %error-verbose directive.  */
@@ -323,7 +327,7 @@ typedef enum yysymbol_kind_t yysymbol_kind_t;
 
   /* Discard the latest unquoted string.  */
   static void unquote_free (char *last_string);
-#line 278 "src/parse-gram.y"
+#line 284 "src/parse-gram.y"
 
   /** Add a lex-param and/or a parse-param.
    *
@@ -334,7 +338,7 @@ typedef enum yysymbol_kind_t yysymbol_kind_t;
   static void add_param (param_type type, char *decl, location loc);
   static param_type current_param = param_none;
 
-#line 337 "src/parse-gram.c"
+#line 342 "src/parse-gram.c"
 
 #ifdef short
 # undef short
@@ -417,6 +421,24 @@ typedef int yytype_uint16;
 #  endif
 #  define YYPTRDIFF_T ptrdiff_t
 #  define YYPTRDIFF_MAXIMUM PTRDIFF_MAX
+# elif defined _MSC_VER
+   /* MSVC defines neither __PTRDIFF_MAX__ nor PTRDIFF_MAX -- the latter lives
+      in <stdint.h>, which is included above only for C99 and later, and MSVC
+      reports __STDC_VERSION__ only under /std:c11 or later.  ptrdiff_t is 64
+      bits on 64-bit Windows, so the 'long' fallback below would truncate it
+      and every x64 build would warn C4244.  <stddef.h> is enough here;
+      reaching for <stdint.h> instead would redefine the integer limits a
+      generated flex scanner declares when both files meet in one translation
+      unit.  */
+#  ifndef ptrdiff_t
+#   include <stddef.h> /* INFRINGES ON USER NAME SPACE */
+#  endif
+#  define YYPTRDIFF_T ptrdiff_t
+#  ifdef _WIN64
+#   define YYPTRDIFF_MAXIMUM LLONG_MAX
+#  else
+#   define YYPTRDIFF_MAXIMUM INT_MAX
+#  endif
 # else
 #  define YYPTRDIFF_T long
 #  define YYPTRDIFF_MAXIMUM LONG_MAX
@@ -664,19 +686,19 @@ union yyalloc
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] =
 {
-       0,   310,   310,   319,   320,   324,   325,   331,   335,   340,
-     341,   342,   343,   344,   345,   350,   355,   356,   357,   358,
-     359,   360,   360,   361,   362,   363,   364,   365,   366,   367,
-     368,   372,   373,   382,   383,   387,   398,   402,   406,   414,
-     424,   425,   435,   436,   442,   455,   455,   460,   460,   465,
-     465,   470,   480,   481,   482,   483,   488,   489,   493,   494,
-     499,   500,   504,   505,   509,   510,   511,   524,   533,   537,
-     541,   549,   550,   554,   567,   568,   573,   574,   575,   593,
-     597,   601,   609,   611,   616,   623,   633,   637,   641,   649,
-     655,   668,   669,   675,   676,   677,   684,   684,   692,   693,
-     694,   699,   702,   704,   706,   708,   710,   712,   714,   716,
-     718,   723,   724,   733,   757,   758,   759,   760,   772,   774,
-     798,   803,   804,   809,   817,   818
+       0,   316,   316,   325,   326,   330,   331,   337,   341,   346,
+     347,   348,   349,   350,   351,   356,   361,   362,   363,   364,
+     365,   374,   374,   375,   376,   377,   378,   379,   380,   381,
+     382,   386,   387,   396,   397,   401,   412,   416,   420,   428,
+     438,   439,   449,   450,   456,   469,   469,   474,   474,   479,
+     479,   484,   494,   495,   496,   497,   502,   503,   507,   508,
+     513,   514,   518,   519,   523,   524,   525,   538,   547,   551,
+     555,   563,   564,   568,   581,   582,   587,   588,   589,   607,
+     611,   615,   623,   625,   630,   637,   647,   651,   655,   663,
+     669,   682,   683,   689,   690,   691,   698,   698,   706,   707,
+     708,   713,   716,   718,   720,   722,   724,   726,   728,   730,
+     732,   737,   738,   747,   771,   772,   773,   774,   786,   788,
+     812,   817,   818,   823,   831,   832
 };
 #endif
 
@@ -1094,117 +1116,117 @@ yy_symbol_value_print (FILE *yyo,
   if (!yyvaluep)
     return;
 /* "%code pre-printer" blocks.  */
-#line 230 "src/parse-gram.y"
+#line 236 "src/parse-gram.y"
 tron (yyo);
 
-#line 1100 "src/parse-gram.c"
+#line 1123 "src/parse-gram.c"
   YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
   switch (yykind)
     {
     case YYSYMBOL_STRING: /* "string"  */
-#line 237 "src/parse-gram.y"
+#line 243 "src/parse-gram.y"
          { fputs (((*yyvaluep).STRING), yyo); }
-#line 1107 "src/parse-gram.c"
+#line 1130 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_TSTRING: /* "translatable string"  */
-#line 237 "src/parse-gram.y"
+#line 243 "src/parse-gram.y"
          { fputs (((*yyvaluep).TSTRING), yyo); }
-#line 1113 "src/parse-gram.c"
+#line 1136 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_PERCENT_ERROR_VERBOSE: /* "%error-verbose"  */
-#line 244 "src/parse-gram.y"
+#line 250 "src/parse-gram.y"
          { fputs (((*yyvaluep).PERCENT_ERROR_VERBOSE), yyo); }
-#line 1119 "src/parse-gram.c"
+#line 1142 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_PERCENT_FILE_PREFIX: /* "%file-prefix"  */
-#line 244 "src/parse-gram.y"
+#line 250 "src/parse-gram.y"
          { fputs (((*yyvaluep).PERCENT_FILE_PREFIX), yyo); }
-#line 1125 "src/parse-gram.c"
+#line 1148 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_PERCENT_FLAG: /* "%<flag>"  */
-#line 247 "src/parse-gram.y"
+#line 253 "src/parse-gram.y"
          { fprintf (yyo, "%%%s", ((*yyvaluep).PERCENT_FLAG)); }
-#line 1131 "src/parse-gram.c"
+#line 1154 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_PERCENT_NAME_PREFIX: /* "%name-prefix"  */
-#line 244 "src/parse-gram.y"
+#line 250 "src/parse-gram.y"
          { fputs (((*yyvaluep).PERCENT_NAME_PREFIX), yyo); }
-#line 1137 "src/parse-gram.c"
+#line 1160 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_PERCENT_PURE_PARSER: /* "%pure-parser"  */
-#line 244 "src/parse-gram.y"
+#line 250 "src/parse-gram.y"
          { fputs (((*yyvaluep).PERCENT_PURE_PARSER), yyo); }
-#line 1143 "src/parse-gram.c"
+#line 1166 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_BRACED_CODE: /* "{...}"  */
-#line 237 "src/parse-gram.y"
+#line 243 "src/parse-gram.y"
          { fputs (((*yyvaluep).BRACED_CODE), yyo); }
-#line 1149 "src/parse-gram.c"
+#line 1172 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_BRACED_PREDICATE: /* "%?{...}"  */
-#line 237 "src/parse-gram.y"
+#line 243 "src/parse-gram.y"
          { fputs (((*yyvaluep).BRACED_PREDICATE), yyo); }
-#line 1155 "src/parse-gram.c"
+#line 1178 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_BRACKETED_ID: /* "[identifier]"  */
-#line 245 "src/parse-gram.y"
+#line 251 "src/parse-gram.y"
          { fprintf (yyo, "[%s]", ((*yyvaluep).BRACKETED_ID)); }
-#line 1161 "src/parse-gram.c"
+#line 1184 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_CHAR_LITERAL: /* "character literal"  */
-#line 234 "src/parse-gram.y"
+#line 240 "src/parse-gram.y"
          { fputs (char_name (((*yyvaluep).CHAR_LITERAL)), yyo); }
-#line 1167 "src/parse-gram.c"
+#line 1190 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_EPILOGUE: /* "epilogue"  */
-#line 237 "src/parse-gram.y"
+#line 243 "src/parse-gram.y"
          { fputs (((*yyvaluep).EPILOGUE), yyo); }
-#line 1173 "src/parse-gram.c"
+#line 1196 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_ID: /* "identifier"  */
-#line 244 "src/parse-gram.y"
+#line 250 "src/parse-gram.y"
          { fputs (((*yyvaluep).ID), yyo); }
-#line 1179 "src/parse-gram.c"
+#line 1202 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_ID_COLON: /* "identifier:"  */
-#line 246 "src/parse-gram.y"
+#line 252 "src/parse-gram.y"
          { fprintf (yyo, "%s:", ((*yyvaluep).ID_COLON)); }
-#line 1185 "src/parse-gram.c"
+#line 1208 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_PROLOGUE: /* "%{...%}"  */
-#line 237 "src/parse-gram.y"
+#line 243 "src/parse-gram.y"
          { fputs (((*yyvaluep).PROLOGUE), yyo); }
-#line 1191 "src/parse-gram.c"
+#line 1214 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_TAG: /* "<tag>"  */
-#line 248 "src/parse-gram.y"
+#line 254 "src/parse-gram.y"
          { fprintf (yyo, "<%s>", ((*yyvaluep).TAG)); }
-#line 1197 "src/parse-gram.c"
+#line 1220 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_INT_LITERAL: /* "integer literal"  */
-#line 251 "src/parse-gram.y"
+#line 257 "src/parse-gram.y"
          { fprintf (yyo, "%d", ((*yyvaluep).INT_LITERAL)); }
-#line 1203 "src/parse-gram.c"
+#line 1226 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_PERCENT_PARAM: /* "%param"  */
-#line 290 "src/parse-gram.y"
+#line 296 "src/parse-gram.y"
 {
   switch (((*yyvaluep).PERCENT_PARAM))
     {
@@ -1217,119 +1239,119 @@ tron (yyo);
       case param_none: aver (false); break;
     }
 }
-#line 1220 "src/parse-gram.c"
+#line 1243 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_code_props_type: /* code_props_type  */
-#line 422 "src/parse-gram.y"
+#line 436 "src/parse-gram.y"
          { fprintf (yyo, "%s", code_props_type_string (((*yyvaluep).code_props_type))); }
-#line 1226 "src/parse-gram.c"
+#line 1249 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_75_string_opt: /* string.opt  */
-#line 237 "src/parse-gram.y"
+#line 243 "src/parse-gram.y"
          { fputs (((*yyvaluep).yykind_75), yyo); }
-#line 1232 "src/parse-gram.c"
+#line 1255 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_76_tag_opt: /* tag.opt  */
-#line 244 "src/parse-gram.y"
+#line 250 "src/parse-gram.y"
          { fputs (((*yyvaluep).yykind_76), yyo); }
-#line 1238 "src/parse-gram.c"
+#line 1261 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_generic_symlist: /* generic_symlist  */
-#line 260 "src/parse-gram.y"
+#line 266 "src/parse-gram.y"
          { symbol_list_syms_print (((*yyvaluep).generic_symlist), yyo); }
-#line 1244 "src/parse-gram.c"
+#line 1267 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_generic_symlist_item: /* generic_symlist_item  */
-#line 260 "src/parse-gram.y"
+#line 266 "src/parse-gram.y"
          { symbol_list_syms_print (((*yyvaluep).generic_symlist_item), yyo); }
-#line 1250 "src/parse-gram.c"
+#line 1273 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_tag: /* tag  */
-#line 248 "src/parse-gram.y"
+#line 254 "src/parse-gram.y"
          { fprintf (yyo, "<%s>", ((*yyvaluep).tag)); }
-#line 1256 "src/parse-gram.c"
+#line 1279 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_nterm_decls: /* nterm_decls  */
-#line 260 "src/parse-gram.y"
+#line 266 "src/parse-gram.y"
          { symbol_list_syms_print (((*yyvaluep).nterm_decls), yyo); }
-#line 1262 "src/parse-gram.c"
+#line 1285 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_token_decls: /* token_decls  */
-#line 260 "src/parse-gram.y"
+#line 266 "src/parse-gram.y"
          { symbol_list_syms_print (((*yyvaluep).token_decls), yyo); }
-#line 1268 "src/parse-gram.c"
+#line 1291 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_82_token_decl_1: /* token_decl.1  */
-#line 260 "src/parse-gram.y"
+#line 266 "src/parse-gram.y"
          { symbol_list_syms_print (((*yyvaluep).yykind_82), yyo); }
-#line 1274 "src/parse-gram.c"
+#line 1297 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_token_decl: /* token_decl  */
-#line 254 "src/parse-gram.y"
+#line 260 "src/parse-gram.y"
          { fprintf (yyo, "%s", ((*yyvaluep).token_decl) ? ((*yyvaluep).token_decl)->tag : "<NULL>"); }
-#line 1280 "src/parse-gram.c"
+#line 1303 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_84_int_opt: /* int.opt  */
-#line 251 "src/parse-gram.y"
+#line 257 "src/parse-gram.y"
          { fprintf (yyo, "%d", ((*yyvaluep).yykind_84)); }
-#line 1286 "src/parse-gram.c"
+#line 1309 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_alias: /* alias  */
-#line 254 "src/parse-gram.y"
+#line 260 "src/parse-gram.y"
          { fprintf (yyo, "%s", ((*yyvaluep).alias) ? ((*yyvaluep).alias)->tag : "<NULL>"); }
-#line 1292 "src/parse-gram.c"
+#line 1315 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_token_decls_for_prec: /* token_decls_for_prec  */
-#line 260 "src/parse-gram.y"
+#line 266 "src/parse-gram.y"
          { symbol_list_syms_print (((*yyvaluep).token_decls_for_prec), yyo); }
-#line 1298 "src/parse-gram.c"
+#line 1321 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_87_token_decl_for_prec_1: /* token_decl_for_prec.1  */
-#line 260 "src/parse-gram.y"
+#line 266 "src/parse-gram.y"
          { symbol_list_syms_print (((*yyvaluep).yykind_87), yyo); }
-#line 1304 "src/parse-gram.c"
+#line 1327 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_token_decl_for_prec: /* token_decl_for_prec  */
-#line 254 "src/parse-gram.y"
+#line 260 "src/parse-gram.y"
          { fprintf (yyo, "%s", ((*yyvaluep).token_decl_for_prec) ? ((*yyvaluep).token_decl_for_prec)->tag : "<NULL>"); }
-#line 1310 "src/parse-gram.c"
+#line 1333 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_symbol_decls: /* symbol_decls  */
-#line 260 "src/parse-gram.y"
+#line 266 "src/parse-gram.y"
          { symbol_list_syms_print (((*yyvaluep).symbol_decls), yyo); }
-#line 1316 "src/parse-gram.c"
+#line 1339 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_90_symbols_1: /* symbols.1  */
-#line 260 "src/parse-gram.y"
+#line 266 "src/parse-gram.y"
          { symbol_list_syms_print (((*yyvaluep).yykind_90), yyo); }
-#line 1322 "src/parse-gram.c"
+#line 1345 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_variable: /* variable  */
-#line 244 "src/parse-gram.y"
+#line 250 "src/parse-gram.y"
          { fputs (((*yyvaluep).variable), yyo); }
-#line 1328 "src/parse-gram.c"
+#line 1351 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_value: /* value  */
-#line 747 "src/parse-gram.y"
+#line 761 "src/parse-gram.y"
 {
   switch (((*yyvaluep).value).kind)
     {
@@ -1338,31 +1360,31 @@ tron (yyo);
     case muscle_string:  fprintf (yyo, "\"%s\"", ((*yyvaluep).value).chars); break;
     }
 }
-#line 1341 "src/parse-gram.c"
+#line 1364 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_id: /* id  */
-#line 254 "src/parse-gram.y"
+#line 260 "src/parse-gram.y"
          { fprintf (yyo, "%s", ((*yyvaluep).id) ? ((*yyvaluep).id)->tag : "<NULL>"); }
-#line 1347 "src/parse-gram.c"
+#line 1370 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_id_colon: /* id_colon  */
-#line 255 "src/parse-gram.y"
+#line 261 "src/parse-gram.y"
          { fprintf (yyo, "%s:", ((*yyvaluep).id_colon)->tag); }
-#line 1353 "src/parse-gram.c"
+#line 1376 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_symbol: /* symbol  */
-#line 254 "src/parse-gram.y"
+#line 260 "src/parse-gram.y"
          { fprintf (yyo, "%s", ((*yyvaluep).symbol) ? ((*yyvaluep).symbol)->tag : "<NULL>"); }
-#line 1359 "src/parse-gram.c"
+#line 1382 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_string_as_id: /* string_as_id  */
-#line 254 "src/parse-gram.y"
+#line 260 "src/parse-gram.y"
          { fprintf (yyo, "%s", ((*yyvaluep).string_as_id) ? ((*yyvaluep).string_as_id)->tag : "<NULL>"); }
-#line 1365 "src/parse-gram.c"
+#line 1388 "src/parse-gram.c"
         break;
 
       default:
@@ -1370,10 +1392,10 @@ tron (yyo);
     }
   YY_IGNORE_MAYBE_UNINITIALIZED_END
 /* "%code post-printer" blocks.  */
-#line 231 "src/parse-gram.y"
+#line 237 "src/parse-gram.y"
 troff (yyo);
 
-#line 1376 "src/parse-gram.c"
+#line 1399 "src/parse-gram.c"
 }
 
 
@@ -1814,57 +1836,57 @@ yydestruct (const char *yymsg,
   switch (yykind)
     {
     case YYSYMBOL_generic_symlist: /* generic_symlist  */
-#line 259 "src/parse-gram.y"
+#line 265 "src/parse-gram.y"
             { symbol_list_free (((*yyvaluep).generic_symlist)); }
-#line 1819 "src/parse-gram.c"
+#line 1842 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_generic_symlist_item: /* generic_symlist_item  */
-#line 259 "src/parse-gram.y"
+#line 265 "src/parse-gram.y"
             { symbol_list_free (((*yyvaluep).generic_symlist_item)); }
-#line 1825 "src/parse-gram.c"
+#line 1848 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_nterm_decls: /* nterm_decls  */
-#line 259 "src/parse-gram.y"
+#line 265 "src/parse-gram.y"
             { symbol_list_free (((*yyvaluep).nterm_decls)); }
-#line 1831 "src/parse-gram.c"
+#line 1854 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_token_decls: /* token_decls  */
-#line 259 "src/parse-gram.y"
+#line 265 "src/parse-gram.y"
             { symbol_list_free (((*yyvaluep).token_decls)); }
-#line 1837 "src/parse-gram.c"
+#line 1860 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_82_token_decl_1: /* token_decl.1  */
-#line 259 "src/parse-gram.y"
+#line 265 "src/parse-gram.y"
             { symbol_list_free (((*yyvaluep).yykind_82)); }
-#line 1843 "src/parse-gram.c"
+#line 1866 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_token_decls_for_prec: /* token_decls_for_prec  */
-#line 259 "src/parse-gram.y"
+#line 265 "src/parse-gram.y"
             { symbol_list_free (((*yyvaluep).token_decls_for_prec)); }
-#line 1849 "src/parse-gram.c"
+#line 1872 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_87_token_decl_for_prec_1: /* token_decl_for_prec.1  */
-#line 259 "src/parse-gram.y"
+#line 265 "src/parse-gram.y"
             { symbol_list_free (((*yyvaluep).yykind_87)); }
-#line 1855 "src/parse-gram.c"
+#line 1878 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_symbol_decls: /* symbol_decls  */
-#line 259 "src/parse-gram.y"
+#line 265 "src/parse-gram.y"
             { symbol_list_free (((*yyvaluep).symbol_decls)); }
-#line 1861 "src/parse-gram.c"
+#line 1884 "src/parse-gram.c"
         break;
 
     case YYSYMBOL_90_symbols_1: /* symbols.1  */
-#line 259 "src/parse-gram.y"
+#line 265 "src/parse-gram.y"
             { symbol_list_free (((*yyvaluep).yykind_90)); }
-#line 1867 "src/parse-gram.c"
+#line 1890 "src/parse-gram.c"
         break;
 
       default:
@@ -1904,7 +1926,7 @@ static YYLTYPE yyloc_default
 YYLTYPE yylloc = yyloc_default;
 
     /* Number of syntax errors so far.  */
-    int yynerrs = 0;
+    int yynerrs YY_ATTRIBUTE_UNUSED = 0;
 
     yy_state_fast_t yystate = 0;
     /* Number of tokens to shift before error messages enabled.  */
@@ -1964,7 +1986,7 @@ YYLTYPE yylloc = yyloc_default;
 
 
 /* User initialization code.  */
-#line 160 "src/parse-gram.y"
+#line 166 "src/parse-gram.y"
 {
   /* Bison's grammar can initial empty locations, hence a default
      location is needed. */
@@ -1972,7 +1994,7 @@ YYLTYPE yylloc = yyloc_default;
   boundary_set (&yylloc.end, grammar_file, 1, 1, 1);
 }
 
-#line 1975 "src/parse-gram.c"
+#line 1998 "src/parse-gram.c"
 
   yylsp[0] = yylloc;
   goto yysetstate;
@@ -2190,107 +2212,107 @@ yyreduce:
     switch (yyn)
       {
   case 6: /* prologue_declaration: "%{...%}"  */
-#line 326 "src/parse-gram.y"
+#line 332 "src/parse-gram.y"
     {
       muscle_code_grow (union_seen ? "post_prologue" : "pre_prologue",
                         translate_code ((yyvsp[0].PROLOGUE), (yylsp[0]), true), (yylsp[0]));
       code_scanner_last_string_free ();
     }
-#line 2199 "src/parse-gram.c"
+#line 2222 "src/parse-gram.c"
     break;
 
   case 7: /* prologue_declaration: "%<flag>"  */
-#line 332 "src/parse-gram.y"
+#line 338 "src/parse-gram.y"
     {
       muscle_percent_define_ensure ((yyvsp[0].PERCENT_FLAG), (yylsp[0]), true);
     }
-#line 2207 "src/parse-gram.c"
+#line 2230 "src/parse-gram.c"
     break;
 
   case 8: /* prologue_declaration: "%define" variable value  */
-#line 336 "src/parse-gram.y"
+#line 342 "src/parse-gram.y"
     {
       muscle_percent_define_insert ((yyvsp[-1].variable), (yyloc), (yyvsp[0].value).kind, (yyvsp[0].value).chars,
                                     MUSCLE_PERCENT_DEFINE_GRAMMAR_FILE);
     }
-#line 2216 "src/parse-gram.c"
+#line 2239 "src/parse-gram.c"
     break;
 
   case 9: /* prologue_declaration: "%header" string.opt  */
-#line 340 "src/parse-gram.y"
+#line 346 "src/parse-gram.y"
                                    { handle_header (&(yylsp[0]), (yyvsp[0].yykind_75)); }
-#line 2222 "src/parse-gram.c"
+#line 2245 "src/parse-gram.c"
     break;
 
   case 10: /* prologue_declaration: "%error-verbose"  */
-#line 341 "src/parse-gram.y"
+#line 347 "src/parse-gram.y"
                                    { handle_error_verbose (&(yyloc), (yyvsp[0].PERCENT_ERROR_VERBOSE)); }
-#line 2228 "src/parse-gram.c"
+#line 2251 "src/parse-gram.c"
     break;
 
   case 11: /* prologue_declaration: "%expect" "integer literal"  */
-#line 342 "src/parse-gram.y"
+#line 348 "src/parse-gram.y"
                                    { expected_sr_conflicts = (yyvsp[0].INT_LITERAL); }
-#line 2234 "src/parse-gram.c"
+#line 2257 "src/parse-gram.c"
     break;
 
   case 12: /* prologue_declaration: "%expect-rr" "integer literal"  */
-#line 343 "src/parse-gram.y"
+#line 349 "src/parse-gram.y"
                                    { expected_rr_conflicts = (yyvsp[0].INT_LITERAL); }
-#line 2240 "src/parse-gram.c"
+#line 2263 "src/parse-gram.c"
     break;
 
   case 13: /* prologue_declaration: "%file-prefix" "string"  */
-#line 344 "src/parse-gram.y"
+#line 350 "src/parse-gram.y"
                                    { handle_file_prefix (&(yyloc), &(yylsp[-1]), (yyvsp[-1].PERCENT_FILE_PREFIX), (yyvsp[0].STRING)); }
-#line 2246 "src/parse-gram.c"
+#line 2269 "src/parse-gram.c"
     break;
 
   case 14: /* prologue_declaration: "%glr-parser"  */
-#line 346 "src/parse-gram.y"
+#line 352 "src/parse-gram.y"
     {
       nondeterministic_parser = true;
       glr_parser = true;
     }
-#line 2255 "src/parse-gram.c"
+#line 2278 "src/parse-gram.c"
     break;
 
   case 15: /* prologue_declaration: "%initial-action" "{...}"  */
-#line 351 "src/parse-gram.y"
+#line 357 "src/parse-gram.y"
     {
       muscle_code_grow ("initial_action", translate_code ((yyvsp[0].BRACED_CODE), (yylsp[0]), false), (yylsp[0]));
       code_scanner_last_string_free ();
     }
-#line 2264 "src/parse-gram.c"
+#line 2287 "src/parse-gram.c"
     break;
 
   case 16: /* prologue_declaration: "%language" "string"  */
-#line 355 "src/parse-gram.y"
+#line 361 "src/parse-gram.y"
                                 { handle_language (&(yylsp[-1]), (yyvsp[0].STRING)); }
-#line 2270 "src/parse-gram.c"
+#line 2293 "src/parse-gram.c"
     break;
 
   case 17: /* prologue_declaration: "%name-prefix" "string"  */
-#line 356 "src/parse-gram.y"
+#line 362 "src/parse-gram.y"
                                 { handle_name_prefix (&(yyloc), (yyvsp[-1].PERCENT_NAME_PREFIX), (yyvsp[0].STRING)); }
-#line 2276 "src/parse-gram.c"
+#line 2299 "src/parse-gram.c"
     break;
 
   case 18: /* prologue_declaration: "%no-lines"  */
-#line 357 "src/parse-gram.y"
+#line 363 "src/parse-gram.y"
                                 { no_lines_flag = true; }
-#line 2282 "src/parse-gram.c"
+#line 2305 "src/parse-gram.c"
     break;
 
   case 19: /* prologue_declaration: "%nondeterministic-parser"  */
-#line 358 "src/parse-gram.y"
+#line 364 "src/parse-gram.y"
                                 { nondeterministic_parser = true; }
-#line 2288 "src/parse-gram.c"
+#line 2311 "src/parse-gram.c"
     break;
 
   case 20: /* prologue_declaration: "%output" "string"  */
-#line 359 "src/parse-gram.y"
-                                {
+#line 366 "src/parse-gram.y"
+    {
       char *file = unquote ((yyvsp[0].STRING));
       if (valid_output_file_name (file))
         spec_outfile = file;
@@ -2298,85 +2320,85 @@ yyreduce:
         complain (&(yylsp[0]), complaint, _("invalid %%output file name ignored"));
       gram_scanner_last_string_free ();
     }
-#line 2294 "src/parse-gram.c"
-    break;
-
-  case 21: /* $@1: %empty  */
-#line 360 "src/parse-gram.y"
-           { current_param = (yyvsp[0].PERCENT_PARAM); }
-#line 2300 "src/parse-gram.c"
-    break;
-
-  case 22: /* prologue_declaration: "%param" $@1 params  */
-#line 360 "src/parse-gram.y"
-                                          { current_param = param_none; }
-#line 2306 "src/parse-gram.c"
-    break;
-
-  case 23: /* prologue_declaration: "%pure-parser"  */
-#line 361 "src/parse-gram.y"
-                                { handle_pure_parser (&(yyloc), (yyvsp[0].PERCENT_PURE_PARSER)); }
-#line 2312 "src/parse-gram.c"
-    break;
-
-  case 24: /* prologue_declaration: "%require" "string"  */
-#line 362 "src/parse-gram.y"
-                                { handle_require (&(yylsp[0]), (yyvsp[0].STRING)); }
-#line 2318 "src/parse-gram.c"
-    break;
-
-  case 25: /* prologue_declaration: "%skeleton" "string"  */
-#line 363 "src/parse-gram.y"
-                                { handle_skeleton (&(yylsp[0]), (yyvsp[0].STRING)); }
 #line 2324 "src/parse-gram.c"
     break;
 
-  case 26: /* prologue_declaration: "%token-table"  */
-#line 364 "src/parse-gram.y"
-                                { token_table_flag = true; }
+  case 21: /* $@1: %empty  */
+#line 374 "src/parse-gram.y"
+           { current_param = (yyvsp[0].PERCENT_PARAM); }
 #line 2330 "src/parse-gram.c"
     break;
 
-  case 27: /* prologue_declaration: "%verbose"  */
-#line 365 "src/parse-gram.y"
-                                { report_flag |= report_states; }
+  case 22: /* prologue_declaration: "%param" $@1 params  */
+#line 374 "src/parse-gram.y"
+                                          { current_param = param_none; }
 #line 2336 "src/parse-gram.c"
     break;
 
-  case 28: /* prologue_declaration: "%yacc"  */
-#line 366 "src/parse-gram.y"
-                                { handle_yacc (&(yyloc)); }
+  case 23: /* prologue_declaration: "%pure-parser"  */
+#line 375 "src/parse-gram.y"
+                                { handle_pure_parser (&(yyloc), (yyvsp[0].PERCENT_PURE_PARSER)); }
 #line 2342 "src/parse-gram.c"
     break;
 
-  case 29: /* prologue_declaration: error ";"  */
-#line 367 "src/parse-gram.y"
-                                { current_class = unknown_sym; yyerrok; }
+  case 24: /* prologue_declaration: "%require" "string"  */
+#line 376 "src/parse-gram.y"
+                                { handle_require (&(yylsp[0]), (yyvsp[0].STRING)); }
 #line 2348 "src/parse-gram.c"
     break;
 
-  case 31: /* params: params "{...}"  */
-#line 372 "src/parse-gram.y"
-                   { add_param (current_param, (yyvsp[0].BRACED_CODE), (yylsp[0])); }
+  case 25: /* prologue_declaration: "%skeleton" "string"  */
+#line 377 "src/parse-gram.y"
+                                { handle_skeleton (&(yylsp[0]), (yyvsp[0].STRING)); }
 #line 2354 "src/parse-gram.c"
     break;
 
-  case 32: /* params: "{...}"  */
-#line 373 "src/parse-gram.y"
-                   { add_param (current_param, (yyvsp[0].BRACED_CODE), (yylsp[0])); }
+  case 26: /* prologue_declaration: "%token-table"  */
+#line 378 "src/parse-gram.y"
+                                { token_table_flag = true; }
 #line 2360 "src/parse-gram.c"
     break;
 
+  case 27: /* prologue_declaration: "%verbose"  */
+#line 379 "src/parse-gram.y"
+                                { report_flag |= report_states; }
+#line 2366 "src/parse-gram.c"
+    break;
+
+  case 28: /* prologue_declaration: "%yacc"  */
+#line 380 "src/parse-gram.y"
+                                { handle_yacc (&(yyloc)); }
+#line 2372 "src/parse-gram.c"
+    break;
+
+  case 29: /* prologue_declaration: error ";"  */
+#line 381 "src/parse-gram.y"
+                                { current_class = unknown_sym; yyerrok; }
+#line 2378 "src/parse-gram.c"
+    break;
+
+  case 31: /* params: params "{...}"  */
+#line 386 "src/parse-gram.y"
+                   { add_param (current_param, (yyvsp[0].BRACED_CODE), (yylsp[0])); }
+#line 2384 "src/parse-gram.c"
+    break;
+
+  case 32: /* params: "{...}"  */
+#line 387 "src/parse-gram.y"
+                   { add_param (current_param, (yyvsp[0].BRACED_CODE), (yylsp[0])); }
+#line 2390 "src/parse-gram.c"
+    break;
+
   case 34: /* grammar_declaration: "%start" symbols.1  */
-#line 384 "src/parse-gram.y"
+#line 398 "src/parse-gram.y"
     {
       grammar_start_symbols_add ((yyvsp[0].yykind_90));
     }
-#line 2368 "src/parse-gram.c"
+#line 2398 "src/parse-gram.c"
     break;
 
   case 35: /* grammar_declaration: code_props_type "{...}" generic_symlist  */
-#line 388 "src/parse-gram.y"
+#line 402 "src/parse-gram.y"
     {
       code_props code;
       code_props_symbol_action_init (&code, (yyvsp[-1].BRACED_CODE), (yylsp[-1]));
@@ -2387,27 +2409,27 @@ yyreduce:
         symbol_list_free ((yyvsp[0].generic_symlist));
       }
     }
-#line 2383 "src/parse-gram.c"
+#line 2413 "src/parse-gram.c"
     break;
 
   case 36: /* grammar_declaration: "%default-prec"  */
-#line 399 "src/parse-gram.y"
+#line 413 "src/parse-gram.y"
     {
       default_prec = true;
     }
-#line 2391 "src/parse-gram.c"
+#line 2421 "src/parse-gram.c"
     break;
 
   case 37: /* grammar_declaration: "%no-default-prec"  */
-#line 403 "src/parse-gram.y"
+#line 417 "src/parse-gram.y"
     {
       default_prec = false;
     }
-#line 2399 "src/parse-gram.c"
+#line 2429 "src/parse-gram.c"
     break;
 
   case 38: /* grammar_declaration: "%code" "{...}"  */
-#line 407 "src/parse-gram.y"
+#line 421 "src/parse-gram.y"
     {
       /* Do not invoke muscle_percent_code_grow here since it invokes
          muscle_user_name_list_grow.  */
@@ -2415,226 +2437,226 @@ yyreduce:
                         translate_code_braceless ((yyvsp[0].BRACED_CODE), (yylsp[0])), (yylsp[0]));
       code_scanner_last_string_free ();
     }
-#line 2411 "src/parse-gram.c"
+#line 2441 "src/parse-gram.c"
     break;
 
   case 39: /* grammar_declaration: "%code" "identifier" "{...}"  */
-#line 415 "src/parse-gram.y"
+#line 429 "src/parse-gram.y"
     {
       muscle_percent_code_grow ((yyvsp[-1].ID), (yylsp[-1]), translate_code_braceless ((yyvsp[0].BRACED_CODE), (yylsp[0])), (yylsp[0]));
       code_scanner_last_string_free ();
     }
-#line 2420 "src/parse-gram.c"
+#line 2450 "src/parse-gram.c"
     break;
 
   case 40: /* code_props_type: "%destructor"  */
-#line 424 "src/parse-gram.y"
+#line 438 "src/parse-gram.y"
                  { (yyval.code_props_type) = destructor; }
-#line 2426 "src/parse-gram.c"
+#line 2456 "src/parse-gram.c"
     break;
 
   case 41: /* code_props_type: "%printer"  */
-#line 425 "src/parse-gram.y"
+#line 439 "src/parse-gram.y"
                  { (yyval.code_props_type) = printer; }
-#line 2432 "src/parse-gram.c"
+#line 2462 "src/parse-gram.c"
     break;
 
   case 42: /* union_name: %empty  */
-#line 435 "src/parse-gram.y"
+#line 449 "src/parse-gram.y"
          {}
-#line 2438 "src/parse-gram.c"
+#line 2468 "src/parse-gram.c"
     break;
 
   case 43: /* union_name: "identifier"  */
-#line 436 "src/parse-gram.y"
+#line 450 "src/parse-gram.y"
          { muscle_percent_define_insert ("api.value.union.name",
                                          (yylsp[0]), muscle_keyword, (yyvsp[0].ID),
                                          MUSCLE_PERCENT_DEFINE_GRAMMAR_FILE); }
-#line 2446 "src/parse-gram.c"
+#line 2476 "src/parse-gram.c"
     break;
 
   case 44: /* grammar_declaration: "%union" union_name "{...}"  */
-#line 443 "src/parse-gram.y"
+#line 457 "src/parse-gram.y"
     {
       union_seen = true;
       muscle_code_grow ("union_members", translate_code_braceless ((yyvsp[0].BRACED_CODE), (yylsp[0])), (yylsp[0]));
       code_scanner_last_string_free ();
     }
-#line 2456 "src/parse-gram.c"
+#line 2486 "src/parse-gram.c"
     break;
 
   case 45: /* $@2: %empty  */
-#line 455 "src/parse-gram.y"
+#line 469 "src/parse-gram.y"
            { current_class = nterm_sym; }
-#line 2462 "src/parse-gram.c"
+#line 2492 "src/parse-gram.c"
     break;
 
   case 46: /* symbol_declaration: "%nterm" $@2 nterm_decls  */
-#line 456 "src/parse-gram.y"
+#line 470 "src/parse-gram.y"
     {
       current_class = unknown_sym;
       symbol_list_free ((yyvsp[0].nterm_decls));
     }
-#line 2471 "src/parse-gram.c"
+#line 2501 "src/parse-gram.c"
     break;
 
   case 47: /* $@3: %empty  */
-#line 460 "src/parse-gram.y"
+#line 474 "src/parse-gram.y"
            { current_class = token_sym; }
-#line 2477 "src/parse-gram.c"
+#line 2507 "src/parse-gram.c"
     break;
 
   case 48: /* symbol_declaration: "%token" $@3 token_decls  */
-#line 461 "src/parse-gram.y"
+#line 475 "src/parse-gram.y"
     {
       current_class = unknown_sym;
       symbol_list_free ((yyvsp[0].token_decls));
     }
-#line 2486 "src/parse-gram.c"
+#line 2516 "src/parse-gram.c"
     break;
 
   case 49: /* $@4: %empty  */
-#line 465 "src/parse-gram.y"
+#line 479 "src/parse-gram.y"
           { current_class = pct_type_sym; }
-#line 2492 "src/parse-gram.c"
+#line 2522 "src/parse-gram.c"
     break;
 
   case 50: /* symbol_declaration: "%type" $@4 symbol_decls  */
-#line 466 "src/parse-gram.y"
+#line 480 "src/parse-gram.y"
     {
       current_class = unknown_sym;
       symbol_list_free ((yyvsp[0].symbol_decls));
     }
-#line 2501 "src/parse-gram.c"
+#line 2531 "src/parse-gram.c"
     break;
 
   case 51: /* symbol_declaration: precedence_declarator token_decls_for_prec  */
-#line 471 "src/parse-gram.y"
+#line 485 "src/parse-gram.y"
     {
       ++current_prec;
       for (symbol_list *list = (yyvsp[0].token_decls_for_prec); list; list = list->next)
         symbol_precedence_set (list->content.sym, current_prec, (yyvsp[-1].precedence_declarator), (yylsp[-1]));
       symbol_list_free ((yyvsp[0].token_decls_for_prec));
     }
-#line 2512 "src/parse-gram.c"
-    break;
-
-  case 52: /* precedence_declarator: "%left"  */
-#line 480 "src/parse-gram.y"
-                { (yyval.precedence_declarator) = left_assoc; }
-#line 2518 "src/parse-gram.c"
-    break;
-
-  case 53: /* precedence_declarator: "%right"  */
-#line 481 "src/parse-gram.y"
-                { (yyval.precedence_declarator) = right_assoc; }
-#line 2524 "src/parse-gram.c"
-    break;
-
-  case 54: /* precedence_declarator: "%nonassoc"  */
-#line 482 "src/parse-gram.y"
-                { (yyval.precedence_declarator) = non_assoc; }
-#line 2530 "src/parse-gram.c"
-    break;
-
-  case 55: /* precedence_declarator: "%precedence"  */
-#line 483 "src/parse-gram.y"
-                { (yyval.precedence_declarator) = precedence_assoc; }
-#line 2536 "src/parse-gram.c"
-    break;
-
-  case 56: /* string.opt: %empty  */
-#line 488 "src/parse-gram.y"
-          { (yyval.yykind_75) = NULL; }
 #line 2542 "src/parse-gram.c"
     break;
 
-  case 57: /* string.opt: "string"  */
-#line 489 "src/parse-gram.y"
-          { (yyval.yykind_75) = (yyvsp[0].STRING); }
+  case 52: /* precedence_declarator: "%left"  */
+#line 494 "src/parse-gram.y"
+                { (yyval.precedence_declarator) = left_assoc; }
 #line 2548 "src/parse-gram.c"
     break;
 
-  case 58: /* tag.opt: %empty  */
-#line 493 "src/parse-gram.y"
-         { (yyval.yykind_76) = NULL; }
+  case 53: /* precedence_declarator: "%right"  */
+#line 495 "src/parse-gram.y"
+                { (yyval.precedence_declarator) = right_assoc; }
 #line 2554 "src/parse-gram.c"
     break;
 
-  case 59: /* tag.opt: "<tag>"  */
-#line 494 "src/parse-gram.y"
-         { (yyval.yykind_76) = (yyvsp[0].TAG); }
+  case 54: /* precedence_declarator: "%nonassoc"  */
+#line 496 "src/parse-gram.y"
+                { (yyval.precedence_declarator) = non_assoc; }
 #line 2560 "src/parse-gram.c"
     break;
 
-  case 61: /* generic_symlist: generic_symlist generic_symlist_item  */
-#line 500 "src/parse-gram.y"
-                                         { (yyval.generic_symlist) = symbol_list_append ((yyvsp[-1].generic_symlist), (yyvsp[0].generic_symlist_item)); }
+  case 55: /* precedence_declarator: "%precedence"  */
+#line 497 "src/parse-gram.y"
+                { (yyval.precedence_declarator) = precedence_assoc; }
 #line 2566 "src/parse-gram.c"
     break;
 
-  case 62: /* generic_symlist_item: symbol  */
-#line 504 "src/parse-gram.y"
-            { (yyval.generic_symlist_item) = symbol_list_sym_new ((yyvsp[0].symbol), (yylsp[0])); }
+  case 56: /* string.opt: %empty  */
+#line 502 "src/parse-gram.y"
+          { (yyval.yykind_75) = NULL; }
 #line 2572 "src/parse-gram.c"
     break;
 
-  case 63: /* generic_symlist_item: tag  */
-#line 505 "src/parse-gram.y"
-            { (yyval.generic_symlist_item) = symbol_list_type_new ((yyvsp[0].tag), (yylsp[0])); }
+  case 57: /* string.opt: "string"  */
+#line 503 "src/parse-gram.y"
+          { (yyval.yykind_75) = (yyvsp[0].STRING); }
 #line 2578 "src/parse-gram.c"
     break;
 
-  case 65: /* tag: "<*>"  */
-#line 510 "src/parse-gram.y"
-        { (yyval.tag) = uniqstr_new ("*"); }
+  case 58: /* tag.opt: %empty  */
+#line 507 "src/parse-gram.y"
+         { (yyval.yykind_76) = NULL; }
 #line 2584 "src/parse-gram.c"
     break;
 
-  case 66: /* tag: "<>"  */
-#line 511 "src/parse-gram.y"
-        { (yyval.tag) = uniqstr_new (""); }
+  case 59: /* tag.opt: "<tag>"  */
+#line 508 "src/parse-gram.y"
+         { (yyval.yykind_76) = (yyvsp[0].TAG); }
 #line 2590 "src/parse-gram.c"
     break;
 
-  case 68: /* token_decls: token_decl.1  */
-#line 534 "src/parse-gram.y"
-    {
-      (yyval.token_decls) = (yyvsp[0].yykind_82);
-    }
-#line 2598 "src/parse-gram.c"
+  case 61: /* generic_symlist: generic_symlist generic_symlist_item  */
+#line 514 "src/parse-gram.y"
+                                         { (yyval.generic_symlist) = symbol_list_append ((yyvsp[-1].generic_symlist), (yyvsp[0].generic_symlist_item)); }
+#line 2596 "src/parse-gram.c"
     break;
 
-  case 69: /* token_decls: "<tag>" token_decl.1  */
-#line 538 "src/parse-gram.y"
-    {
-      (yyval.token_decls) = symbol_list_type_set ((yyvsp[0].yykind_82), (yyvsp[-1].TAG));
-    }
-#line 2606 "src/parse-gram.c"
+  case 62: /* generic_symlist_item: symbol  */
+#line 518 "src/parse-gram.y"
+            { (yyval.generic_symlist_item) = symbol_list_sym_new ((yyvsp[0].symbol), (yylsp[0])); }
+#line 2602 "src/parse-gram.c"
     break;
 
-  case 70: /* token_decls: token_decls "<tag>" token_decl.1  */
-#line 542 "src/parse-gram.y"
-    {
-      (yyval.token_decls) = symbol_list_append ((yyvsp[-2].token_decls), symbol_list_type_set ((yyvsp[0].yykind_82), (yyvsp[-1].TAG)));
-    }
+  case 63: /* generic_symlist_item: tag  */
+#line 519 "src/parse-gram.y"
+            { (yyval.generic_symlist_item) = symbol_list_type_new ((yyvsp[0].tag), (yylsp[0])); }
+#line 2608 "src/parse-gram.c"
+    break;
+
+  case 65: /* tag: "<*>"  */
+#line 524 "src/parse-gram.y"
+        { (yyval.tag) = uniqstr_new ("*"); }
 #line 2614 "src/parse-gram.c"
     break;
 
-  case 71: /* token_decl.1: token_decl  */
-#line 549 "src/parse-gram.y"
-                            { (yyval.yykind_82) = symbol_list_sym_new ((yyvsp[0].token_decl), (yylsp[0])); }
+  case 66: /* tag: "<>"  */
+#line 525 "src/parse-gram.y"
+        { (yyval.tag) = uniqstr_new (""); }
 #line 2620 "src/parse-gram.c"
     break;
 
+  case 68: /* token_decls: token_decl.1  */
+#line 548 "src/parse-gram.y"
+    {
+      (yyval.token_decls) = (yyvsp[0].yykind_82);
+    }
+#line 2628 "src/parse-gram.c"
+    break;
+
+  case 69: /* token_decls: "<tag>" token_decl.1  */
+#line 552 "src/parse-gram.y"
+    {
+      (yyval.token_decls) = symbol_list_type_set ((yyvsp[0].yykind_82), (yyvsp[-1].TAG));
+    }
+#line 2636 "src/parse-gram.c"
+    break;
+
+  case 70: /* token_decls: token_decls "<tag>" token_decl.1  */
+#line 556 "src/parse-gram.y"
+    {
+      (yyval.token_decls) = symbol_list_append ((yyvsp[-2].token_decls), symbol_list_type_set ((yyvsp[0].yykind_82), (yyvsp[-1].TAG)));
+    }
+#line 2644 "src/parse-gram.c"
+    break;
+
+  case 71: /* token_decl.1: token_decl  */
+#line 563 "src/parse-gram.y"
+                            { (yyval.yykind_82) = symbol_list_sym_new ((yyvsp[0].token_decl), (yylsp[0])); }
+#line 2650 "src/parse-gram.c"
+    break;
+
   case 72: /* token_decl.1: token_decl.1 token_decl  */
-#line 550 "src/parse-gram.y"
+#line 564 "src/parse-gram.y"
                             { (yyval.yykind_82) = symbol_list_append ((yyvsp[-1].yykind_82), symbol_list_sym_new ((yyvsp[0].token_decl), (yylsp[0]))); }
-#line 2626 "src/parse-gram.c"
+#line 2656 "src/parse-gram.c"
     break;
 
   case 73: /* token_decl: id int.opt alias  */
-#line 555 "src/parse-gram.y"
+#line 569 "src/parse-gram.y"
     {
       (yyval.token_decl) = (yyvsp[-2].id);
       symbol_class_set ((yyvsp[-2].id), current_class, (yylsp[-2]), true);
@@ -2643,268 +2665,268 @@ yyreduce:
       if ((yyvsp[0].alias))
         symbol_make_alias ((yyvsp[-2].id), (yyvsp[0].alias), (yylsp[0]));
     }
-#line 2639 "src/parse-gram.c"
+#line 2669 "src/parse-gram.c"
     break;
 
   case 74: /* int.opt: %empty  */
-#line 567 "src/parse-gram.y"
+#line 581 "src/parse-gram.y"
           { (yyval.yykind_84) = -1; }
-#line 2645 "src/parse-gram.c"
+#line 2675 "src/parse-gram.c"
     break;
 
   case 76: /* alias: %empty  */
-#line 573 "src/parse-gram.y"
+#line 587 "src/parse-gram.y"
                  { (yyval.alias) = NULL; }
-#line 2651 "src/parse-gram.c"
+#line 2681 "src/parse-gram.c"
     break;
 
   case 77: /* alias: string_as_id  */
-#line 574 "src/parse-gram.y"
+#line 588 "src/parse-gram.y"
                  { (yyval.alias) = (yyvsp[0].string_as_id); }
-#line 2657 "src/parse-gram.c"
+#line 2687 "src/parse-gram.c"
     break;
 
   case 78: /* alias: "translatable string"  */
-#line 576 "src/parse-gram.y"
+#line 590 "src/parse-gram.y"
     {
       (yyval.alias) = symbol_get ((yyvsp[0].TSTRING), (yylsp[0]));
       symbol_class_set ((yyval.alias), token_sym, (yylsp[0]), false);
       (yyval.alias)->translatable = true;
     }
-#line 2667 "src/parse-gram.c"
-    break;
-
-  case 79: /* token_decls_for_prec: token_decl_for_prec.1  */
-#line 594 "src/parse-gram.y"
-    {
-      (yyval.token_decls_for_prec) = (yyvsp[0].yykind_87);
-    }
-#line 2675 "src/parse-gram.c"
-    break;
-
-  case 80: /* token_decls_for_prec: "<tag>" token_decl_for_prec.1  */
-#line 598 "src/parse-gram.y"
-    {
-      (yyval.token_decls_for_prec) = symbol_list_type_set ((yyvsp[0].yykind_87), (yyvsp[-1].TAG));
-    }
-#line 2683 "src/parse-gram.c"
-    break;
-
-  case 81: /* token_decls_for_prec: token_decls_for_prec "<tag>" token_decl_for_prec.1  */
-#line 602 "src/parse-gram.y"
-    {
-      (yyval.token_decls_for_prec) = symbol_list_append ((yyvsp[-2].token_decls_for_prec), symbol_list_type_set ((yyvsp[0].yykind_87), (yyvsp[-1].TAG)));
-    }
-#line 2691 "src/parse-gram.c"
-    break;
-
-  case 82: /* token_decl_for_prec.1: token_decl_for_prec  */
-#line 610 "src/parse-gram.y"
-    { (yyval.yykind_87) = symbol_list_sym_new ((yyvsp[0].token_decl_for_prec), (yylsp[0])); }
 #line 2697 "src/parse-gram.c"
     break;
 
-  case 83: /* token_decl_for_prec.1: token_decl_for_prec.1 token_decl_for_prec  */
+  case 79: /* token_decls_for_prec: token_decl_for_prec.1  */
+#line 608 "src/parse-gram.y"
+    {
+      (yyval.token_decls_for_prec) = (yyvsp[0].yykind_87);
+    }
+#line 2705 "src/parse-gram.c"
+    break;
+
+  case 80: /* token_decls_for_prec: "<tag>" token_decl_for_prec.1  */
 #line 612 "src/parse-gram.y"
+    {
+      (yyval.token_decls_for_prec) = symbol_list_type_set ((yyvsp[0].yykind_87), (yyvsp[-1].TAG));
+    }
+#line 2713 "src/parse-gram.c"
+    break;
+
+  case 81: /* token_decls_for_prec: token_decls_for_prec "<tag>" token_decl_for_prec.1  */
+#line 616 "src/parse-gram.y"
+    {
+      (yyval.token_decls_for_prec) = symbol_list_append ((yyvsp[-2].token_decls_for_prec), symbol_list_type_set ((yyvsp[0].yykind_87), (yyvsp[-1].TAG)));
+    }
+#line 2721 "src/parse-gram.c"
+    break;
+
+  case 82: /* token_decl_for_prec.1: token_decl_for_prec  */
+#line 624 "src/parse-gram.y"
+    { (yyval.yykind_87) = symbol_list_sym_new ((yyvsp[0].token_decl_for_prec), (yylsp[0])); }
+#line 2727 "src/parse-gram.c"
+    break;
+
+  case 83: /* token_decl_for_prec.1: token_decl_for_prec.1 token_decl_for_prec  */
+#line 626 "src/parse-gram.y"
     { (yyval.yykind_87) = symbol_list_append ((yyvsp[-1].yykind_87), symbol_list_sym_new ((yyvsp[0].token_decl_for_prec), (yylsp[0]))); }
-#line 2703 "src/parse-gram.c"
+#line 2733 "src/parse-gram.c"
     break;
 
   case 84: /* token_decl_for_prec: id int.opt  */
-#line 617 "src/parse-gram.y"
+#line 631 "src/parse-gram.y"
     {
       (yyval.token_decl_for_prec) = (yyvsp[-1].id);
       symbol_class_set ((yyvsp[-1].id), token_sym, (yylsp[-1]), false);
       if (0 <= (yyvsp[0].yykind_84))
         symbol_code_set ((yyvsp[-1].id), (yyvsp[0].yykind_84), (yylsp[0]));
     }
-#line 2714 "src/parse-gram.c"
+#line 2744 "src/parse-gram.c"
     break;
 
   case 86: /* symbol_decls: symbols.1  */
-#line 634 "src/parse-gram.y"
+#line 648 "src/parse-gram.y"
     {
       (yyval.symbol_decls) = (yyvsp[0].yykind_90);
     }
-#line 2722 "src/parse-gram.c"
+#line 2752 "src/parse-gram.c"
     break;
 
   case 87: /* symbol_decls: "<tag>" symbols.1  */
-#line 638 "src/parse-gram.y"
+#line 652 "src/parse-gram.y"
     {
       (yyval.symbol_decls) = symbol_list_type_set ((yyvsp[0].yykind_90), (yyvsp[-1].TAG));
     }
-#line 2730 "src/parse-gram.c"
+#line 2760 "src/parse-gram.c"
     break;
 
   case 88: /* symbol_decls: symbol_decls "<tag>" symbols.1  */
-#line 642 "src/parse-gram.y"
+#line 656 "src/parse-gram.y"
     {
       (yyval.symbol_decls) = symbol_list_append ((yyvsp[-2].symbol_decls), symbol_list_type_set ((yyvsp[0].yykind_90), (yyvsp[-1].TAG)));
     }
-#line 2738 "src/parse-gram.c"
+#line 2768 "src/parse-gram.c"
     break;
 
   case 89: /* symbols.1: symbol  */
-#line 650 "src/parse-gram.y"
+#line 664 "src/parse-gram.y"
     {
       if (current_class != unknown_sym)
         symbol_class_set ((yyvsp[0].symbol), current_class, (yylsp[0]), false);
       (yyval.yykind_90) = symbol_list_sym_new ((yyvsp[0].symbol), (yylsp[0]));
     }
-#line 2748 "src/parse-gram.c"
+#line 2778 "src/parse-gram.c"
     break;
 
   case 90: /* symbols.1: symbols.1 symbol  */
-#line 656 "src/parse-gram.y"
+#line 670 "src/parse-gram.y"
     {
       if (current_class != unknown_sym)
         symbol_class_set ((yyvsp[0].symbol), current_class, (yylsp[0]), false);
       (yyval.yykind_90) = symbol_list_append ((yyvsp[-1].yykind_90), symbol_list_sym_new ((yyvsp[0].symbol), (yylsp[0])));
     }
-#line 2758 "src/parse-gram.c"
+#line 2788 "src/parse-gram.c"
     break;
 
   case 95: /* rules_or_grammar_declaration: error ";"  */
-#line 678 "src/parse-gram.y"
+#line 692 "src/parse-gram.y"
     {
       yyerrok;
     }
-#line 2766 "src/parse-gram.c"
+#line 2796 "src/parse-gram.c"
     break;
 
   case 96: /* $@5: %empty  */
-#line 684 "src/parse-gram.y"
+#line 698 "src/parse-gram.y"
                          { current_lhs ((yyvsp[-1].id_colon), (yylsp[-1]), (yyvsp[0].yykind_97)); }
-#line 2772 "src/parse-gram.c"
+#line 2802 "src/parse-gram.c"
     break;
 
   case 97: /* rules: id_colon named_ref.opt $@5 ":" rhses.1  */
-#line 685 "src/parse-gram.y"
+#line 699 "src/parse-gram.y"
     {
       /* Free the current lhs. */
       current_lhs (0, (yylsp[-4]), 0);
     }
-#line 2781 "src/parse-gram.c"
+#line 2811 "src/parse-gram.c"
     break;
 
   case 98: /* rhses.1: rhs  */
-#line 692 "src/parse-gram.y"
+#line 706 "src/parse-gram.y"
                      { grammar_current_rule_end ((yylsp[0])); }
-#line 2787 "src/parse-gram.c"
+#line 2817 "src/parse-gram.c"
     break;
 
   case 99: /* rhses.1: rhses.1 "|" rhs  */
-#line 693 "src/parse-gram.y"
+#line 707 "src/parse-gram.y"
                      { grammar_current_rule_end ((yylsp[0])); }
-#line 2793 "src/parse-gram.c"
+#line 2823 "src/parse-gram.c"
     break;
 
   case 101: /* rhs: %empty  */
-#line 700 "src/parse-gram.y"
+#line 714 "src/parse-gram.y"
     { grammar_current_rule_begin (current_lhs_symbol, current_lhs_loc,
                                   current_lhs_named_ref); }
-#line 2800 "src/parse-gram.c"
-    break;
-
-  case 102: /* rhs: rhs symbol named_ref.opt  */
-#line 703 "src/parse-gram.y"
-    { grammar_current_rule_symbol_append ((yyvsp[-1].symbol), (yylsp[-1]), (yyvsp[0].yykind_97)); }
-#line 2806 "src/parse-gram.c"
-    break;
-
-  case 103: /* rhs: rhs tag.opt "{...}" named_ref.opt  */
-#line 705 "src/parse-gram.y"
-    { grammar_current_rule_action_append ((yyvsp[-1].BRACED_CODE), (yylsp[-1]), (yyvsp[0].yykind_97), (yyvsp[-2].yykind_76)); }
-#line 2812 "src/parse-gram.c"
-    break;
-
-  case 104: /* rhs: rhs "%?{...}"  */
-#line 707 "src/parse-gram.y"
-    { grammar_current_rule_predicate_append ((yyvsp[0].BRACED_PREDICATE), (yylsp[0])); }
-#line 2818 "src/parse-gram.c"
-    break;
-
-  case 105: /* rhs: rhs "%empty"  */
-#line 709 "src/parse-gram.y"
-    { grammar_current_rule_empty_set ((yylsp[0])); }
-#line 2824 "src/parse-gram.c"
-    break;
-
-  case 106: /* rhs: rhs "%prec" symbol  */
-#line 711 "src/parse-gram.y"
-    { grammar_current_rule_prec_set ((yyvsp[0].symbol), (yylsp[0])); }
 #line 2830 "src/parse-gram.c"
     break;
 
-  case 107: /* rhs: rhs "%dprec" "integer literal"  */
-#line 713 "src/parse-gram.y"
-    { grammar_current_rule_dprec_set ((yyvsp[0].INT_LITERAL), (yylsp[0])); }
+  case 102: /* rhs: rhs symbol named_ref.opt  */
+#line 717 "src/parse-gram.y"
+    { grammar_current_rule_symbol_append ((yyvsp[-1].symbol), (yylsp[-1]), (yyvsp[0].yykind_97)); }
 #line 2836 "src/parse-gram.c"
     break;
 
-  case 108: /* rhs: rhs "%merge" "<tag>"  */
-#line 715 "src/parse-gram.y"
-    { grammar_current_rule_merge_set ((yyvsp[0].TAG), (yylsp[0])); }
+  case 103: /* rhs: rhs tag.opt "{...}" named_ref.opt  */
+#line 719 "src/parse-gram.y"
+    { grammar_current_rule_action_append ((yyvsp[-1].BRACED_CODE), (yylsp[-1]), (yyvsp[0].yykind_97), (yyvsp[-2].yykind_76)); }
 #line 2842 "src/parse-gram.c"
     break;
 
-  case 109: /* rhs: rhs "%expect" "integer literal"  */
-#line 717 "src/parse-gram.y"
-    { grammar_current_rule_expect_sr ((yyvsp[0].INT_LITERAL), (yylsp[0])); }
+  case 104: /* rhs: rhs "%?{...}"  */
+#line 721 "src/parse-gram.y"
+    { grammar_current_rule_predicate_append ((yyvsp[0].BRACED_PREDICATE), (yylsp[0])); }
 #line 2848 "src/parse-gram.c"
     break;
 
-  case 110: /* rhs: rhs "%expect-rr" "integer literal"  */
-#line 719 "src/parse-gram.y"
-    { grammar_current_rule_expect_rr ((yyvsp[0].INT_LITERAL), (yylsp[0])); }
+  case 105: /* rhs: rhs "%empty"  */
+#line 723 "src/parse-gram.y"
+    { grammar_current_rule_empty_set ((yylsp[0])); }
 #line 2854 "src/parse-gram.c"
     break;
 
-  case 111: /* named_ref.opt: %empty  */
-#line 723 "src/parse-gram.y"
-                 { (yyval.yykind_97) = NULL; }
+  case 106: /* rhs: rhs "%prec" symbol  */
+#line 725 "src/parse-gram.y"
+    { grammar_current_rule_prec_set ((yyvsp[0].symbol), (yylsp[0])); }
 #line 2860 "src/parse-gram.c"
     break;
 
-  case 112: /* named_ref.opt: "[identifier]"  */
-#line 724 "src/parse-gram.y"
-                 { (yyval.yykind_97) = named_ref_new ((yyvsp[0].BRACKETED_ID), (yylsp[0])); }
+  case 107: /* rhs: rhs "%dprec" "integer literal"  */
+#line 727 "src/parse-gram.y"
+    { grammar_current_rule_dprec_set ((yyvsp[0].INT_LITERAL), (yylsp[0])); }
 #line 2866 "src/parse-gram.c"
     break;
 
-  case 114: /* value: %empty  */
-#line 757 "src/parse-gram.y"
-          { (yyval.value).kind = muscle_keyword; (yyval.value).chars = ""; }
+  case 108: /* rhs: rhs "%merge" "<tag>"  */
+#line 729 "src/parse-gram.y"
+    { grammar_current_rule_merge_set ((yyvsp[0].TAG), (yylsp[0])); }
 #line 2872 "src/parse-gram.c"
     break;
 
-  case 115: /* value: "identifier"  */
-#line 758 "src/parse-gram.y"
-          { (yyval.value).kind = muscle_keyword; (yyval.value).chars = (yyvsp[0].ID); }
+  case 109: /* rhs: rhs "%expect" "integer literal"  */
+#line 731 "src/parse-gram.y"
+    { grammar_current_rule_expect_sr ((yyvsp[0].INT_LITERAL), (yylsp[0])); }
 #line 2878 "src/parse-gram.c"
     break;
 
-  case 116: /* value: "string"  */
-#line 759 "src/parse-gram.y"
-          { (yyval.value).kind = muscle_string;  (yyval.value).chars = unquote ((yyvsp[0].STRING)); gram_scanner_last_string_free ();}
+  case 110: /* rhs: rhs "%expect-rr" "integer literal"  */
+#line 733 "src/parse-gram.y"
+    { grammar_current_rule_expect_rr ((yyvsp[0].INT_LITERAL), (yylsp[0])); }
 #line 2884 "src/parse-gram.c"
     break;
 
-  case 117: /* value: "{...}"  */
-#line 760 "src/parse-gram.y"
-          { (yyval.value).kind = muscle_code;    (yyval.value).chars = strip_braces ((yyvsp[0].BRACED_CODE)); gram_scanner_last_string_free (); }
+  case 111: /* named_ref.opt: %empty  */
+#line 737 "src/parse-gram.y"
+                 { (yyval.yykind_97) = NULL; }
 #line 2890 "src/parse-gram.c"
     break;
 
-  case 118: /* id: "identifier"  */
-#line 773 "src/parse-gram.y"
-    { (yyval.id) = symbol_from_uniqstr ((yyvsp[0].ID), (yylsp[0])); }
+  case 112: /* named_ref.opt: "[identifier]"  */
+#line 738 "src/parse-gram.y"
+                 { (yyval.yykind_97) = named_ref_new ((yyvsp[0].BRACKETED_ID), (yylsp[0])); }
 #line 2896 "src/parse-gram.c"
     break;
 
+  case 114: /* value: %empty  */
+#line 771 "src/parse-gram.y"
+          { (yyval.value).kind = muscle_keyword; (yyval.value).chars = ""; }
+#line 2902 "src/parse-gram.c"
+    break;
+
+  case 115: /* value: "identifier"  */
+#line 772 "src/parse-gram.y"
+          { (yyval.value).kind = muscle_keyword; (yyval.value).chars = (yyvsp[0].ID); }
+#line 2908 "src/parse-gram.c"
+    break;
+
+  case 116: /* value: "string"  */
+#line 773 "src/parse-gram.y"
+          { (yyval.value).kind = muscle_string;  (yyval.value).chars = unquote ((yyvsp[0].STRING)); gram_scanner_last_string_free ();}
+#line 2914 "src/parse-gram.c"
+    break;
+
+  case 117: /* value: "{...}"  */
+#line 774 "src/parse-gram.y"
+          { (yyval.value).kind = muscle_code;    (yyval.value).chars = strip_braces ((yyvsp[0].BRACED_CODE)); gram_scanner_last_string_free (); }
+#line 2920 "src/parse-gram.c"
+    break;
+
+  case 118: /* id: "identifier"  */
+#line 787 "src/parse-gram.y"
+    { (yyval.id) = symbol_from_uniqstr ((yyvsp[0].ID), (yylsp[0])); }
+#line 2926 "src/parse-gram.c"
+    break;
+
   case 119: /* id: "character literal"  */
-#line 775 "src/parse-gram.y"
+#line 789 "src/parse-gram.y"
     {
       const char *var = "api.token.raw";
       if (current_class == nterm_sym)
@@ -2925,35 +2947,35 @@ yyreduce:
       symbol_class_set ((yyval.id), token_sym, (yylsp[0]), false);
       symbol_code_set ((yyval.id), (yyvsp[0].CHAR_LITERAL), (yylsp[0]));
     }
-#line 2921 "src/parse-gram.c"
+#line 2951 "src/parse-gram.c"
     break;
 
   case 120: /* id_colon: "identifier:"  */
-#line 798 "src/parse-gram.y"
+#line 812 "src/parse-gram.y"
            { (yyval.id_colon) = symbol_from_uniqstr ((yyvsp[0].ID_COLON), (yylsp[0])); }
-#line 2927 "src/parse-gram.c"
+#line 2957 "src/parse-gram.c"
     break;
 
   case 123: /* string_as_id: "string"  */
-#line 810 "src/parse-gram.y"
+#line 824 "src/parse-gram.y"
     {
       (yyval.string_as_id) = symbol_get ((yyvsp[0].STRING), (yylsp[0]));
       symbol_class_set ((yyval.string_as_id), token_sym, (yylsp[0]), false);
     }
-#line 2936 "src/parse-gram.c"
+#line 2966 "src/parse-gram.c"
     break;
 
   case 125: /* epilogue.opt: "%%" "epilogue"  */
-#line 819 "src/parse-gram.y"
+#line 833 "src/parse-gram.y"
     {
       muscle_code_grow ("epilogue", translate_code ((yyvsp[0].EPILOGUE), (yylsp[0]), true), (yylsp[0]));
       code_scanner_last_string_free ();
     }
-#line 2945 "src/parse-gram.c"
+#line 2975 "src/parse-gram.c"
     break;
 
 
-#line 2949 "src/parse-gram.c"
+#line 2979 "src/parse-gram.c"
 
         default: break;
       }
@@ -3167,7 +3189,7 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 825 "src/parse-gram.y"
+#line 839 "src/parse-gram.y"
 
 
 int
@@ -3274,11 +3296,11 @@ add_param (param_type type, char *decl, location loc)
     /* Strip the surrounding '{' and '}', and any blanks just inside
        the braces.  */
     --p;
-    while (c_isspace ((unsigned char) *p))
+    while (c_isspace (*p))
       --p;
     p[1] = '\0';
     ++decl;
-    while (c_isspace ((unsigned char) *decl))
+    while (c_isspace (*decl))
       ++decl;
   }
 

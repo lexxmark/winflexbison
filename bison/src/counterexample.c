@@ -1,6 +1,6 @@
 /* Conflict counterexample generation
 
-   Copyright (C) 2020-2021 Free Software Foundation, Inc.
+   Copyright (C) 2020-2022, 2025-2026 Free Software Foundation, Inc.
 
    This file is part of Bison, the GNU Compiler Compiler.
 
@@ -23,11 +23,14 @@
 
 #include "system.h"
 
+#include <c-strtod.h>
 #include <errno.h>
+#include <gethrxtime.h>
 #include <gl_linked_list.h>
 #include <gl_rbtreehash_list.h>
 #include <hash.h>
 #include <mbswidth.h>
+#include <quote.h>
 #include <stdlib.h>
 #include <textstyle.h>
 #include <time.h>
@@ -39,6 +42,7 @@
 #include "gram.h"
 #include "lalr.h"
 #include "lssi.h"
+#include "muscle-tab.h"
 #include "nullable.h"
 #include "parse-simulation.h"
 
@@ -202,8 +206,9 @@ si_bfs_contains (const si_bfs_node *n, state_item_number sin)
 }
 
 static void
-si_bfs_free (si_bfs_node *n)
+si_bfs_free (void const *vn)
 {
+  si_bfs_node *n = deconst (vn);
   if (n == NULL)
     return;
   --n->reference_count;
@@ -227,12 +232,10 @@ typedef gl_list_t si_bfs_node_list;
 static inline derivation_list
 expand_to_conflict (state_item_number start, symbol_number conflict_sym)
 {
-  si_bfs_node *init = si_bfs_new (start, NULL);
-
+  void const *init = si_bfs_new (start, NULL);
   si_bfs_node_list queue
     = gl_list_create (GL_LINKED_LIST, NULL, NULL,
-                      (gl_listelement_dispose_fn) si_bfs_free,
-                      true, 1, (const void **) &init);
+                      si_bfs_free, true, 1, &init);
   si_bfs_node *node = NULL;
   // breadth-first search for a path of productions to the conflict symbol
   while (gl_list_size (queue) > 0)
@@ -467,11 +470,10 @@ nonunifying_shift_path (state_item_list reduce_path, state_item *shift_conflict)
         continue;
 
       // bfs to find a shift to the right state
-      si_bfs_node *init = si_bfs_new (si - state_items, NULL);
+      void const *init = si_bfs_new (si - state_items, NULL);
       si_bfs_node_list queue
         = gl_list_create (GL_LINKED_LIST, NULL, NULL,
-                          (gl_listelement_dispose_fn) si_bfs_free,
-                          true, 1, (const void **) &init);
+                          si_bfs_free, true, 1, &init);
       si_bfs_node *sis = NULL;
       state_item *prevsi = NULL;
       while (gl_list_size (queue) > 0)
@@ -600,15 +602,17 @@ copy_search_state (search_state *parent)
 }
 
 static void
-search_state_free_children (search_state *ss)
+search_state_free_children (void const *vss)
 {
+  search_state const *ss = vss;
   free_parse_state (ss->states[0]);
   free_parse_state (ss->states[1]);
 }
 
 static void
-search_state_free (search_state *ss)
+search_state_free (void *vss)
 {
+  search_state *ss = vss;
   if (ss == NULL)
     return;
   search_state_free_children (ss);
@@ -687,42 +691,51 @@ typedef struct
 } search_state_bundle;
 
 static void
-ssb_free (search_state_bundle *ssb)
+ssb_free (void const *vssb)
 {
+  search_state_bundle *ssb = deconst (vssb);
   gl_list_free (ssb->states);
   free (ssb);
 }
 
 static size_t
-ssb_hasher (search_state_bundle *ssb)
+ssb_hasher (void const *vssb)
 {
+  search_state_bundle const *ssb = vssb;
   return ssb->complexity;
 }
 
 static int
-ssb_comp (const search_state_bundle *s1, const search_state_bundle *s2)
+ssb_comp (void const *vs1, void const *vs2)
 {
+  search_state_bundle const *s1 = vs1;
+  search_state_bundle const *s2 = vs2;
   return s1->complexity - s2->complexity;
 }
 
 static bool
-ssb_equals (const search_state_bundle *s1, const search_state_bundle *s2)
+ssb_equals (void const *vs1, void const *vs2)
 {
+  search_state_bundle const *s1 = vs1;
+  search_state_bundle const *s2 = vs2;
   return s1->complexity == s2->complexity;
 }
 
 typedef gl_list_t ssb_list;
 
 static size_t
-visited_hasher (const search_state *ss, size_t max)
+visited_hasher (void const *vss, size_t max)
 {
+  search_state const *ss = vss;
   return (parse_state_hasher (ss->states[0], max)
           + parse_state_hasher (ss->states[1], max)) % max;
 }
 
 static bool
-visited_comparator (const search_state *ss1, const search_state *ss2)
+visited_comparator (void const *vss1, void const *vss2)
 {
+  search_state const *ss1 = vss1;
+  search_state const *ss2 = vss2;
   return parse_state_comparator (ss1->states[0], ss2->states[0])
     && parse_state_comparator (ss1->states[1], ss2->states[1]);
 }
@@ -758,9 +771,8 @@ ssb_append (search_state *ss)
     {
       ssb->states =
         gl_list_create_empty (GL_LINKED_LIST, NULL, NULL,
-                              (gl_listelement_dispose_fn)search_state_free_children,
-                              true);
-      gl_sortedlist_add (ssb_queue, (gl_listelement_compar_fn) ssb_comp, ssb);
+                              search_state_free_children, true);
+      gl_sortedlist_add (ssb_queue, ssb_comp, ssb);
     }
   else
     {
@@ -890,11 +902,11 @@ search_state_prepend (search_state *ss, symbol_number sym, bitset guide)
       gl_list_free (prev);
       return;
     }
+
   // The parse state heads are either both production items or both
   // transition items. So all prepend options will either be
   // reverse transitions or reverse productions
-  int complexity_cost = prod1 ? PRODUCTION_COST : UNSHIFT_COST;
-  complexity_cost *= 2;
+  const int complexity_cost = 2 * (prod1 ? PRODUCTION_COST : UNSHIFT_COST);
 
   parse_state_list prev1 = parser_prepend (ss->states[0]);
   parse_state_list prev2 = parser_prepend (ss->states[1]);
@@ -926,11 +938,7 @@ search_state_prepend (search_state *ss, symbol_number sym, bitset guide)
           if (psi1->state != psi2->state)
             continue;
 
-          int complexity = ss->complexity;
-          if (prod1)
-            complexity += PRODUCTION_COST * 2;
-          else
-            complexity += UNSHIFT_COST * 2;
+          int complexity = ss->complexity + complexity_cost;
           // penalty for not being along the guide path
           if (!guided1 || !guided2)
             complexity += EXTENDED_COST;
@@ -1109,17 +1117,14 @@ unifying_example (state_item_number itm1,
   state_item *conflict1 = &state_items[itm1];
   state_item *conflict2 = &state_items[itm2];
   search_state *initial = initial_search_state (conflict1, conflict2);
-  ssb_queue = gl_list_create_empty (GL_RBTREEHASH_LIST,
-                                    (gl_listelement_equals_fn) ssb_equals,
-                                    (gl_listelement_hashcode_fn) ssb_hasher,
-                                    (gl_listelement_dispose_fn) ssb_free,
-                                    false);
+  ssb_queue = gl_list_create_empty (GL_RBTREEHASH_LIST, ssb_equals,
+                                    ssb_hasher, ssb_free, false);
   visited =
-    hash_initialize (32, NULL, (Hash_hasher) visited_hasher,
-                     (Hash_comparator) visited_comparator,
-                     (Hash_data_freer) search_state_free);
+    hash_initialize (32, NULL, visited_hasher,
+                     visited_comparator,
+                     search_state_free);
   ssb_append (initial);
-  time_t start = time (NULL);
+  xtime_t start = gethrxtime ();
   bool assurance_printed = false;
   search_state *stage3result = NULL;
   counterexample *cex = NULL;
@@ -1164,12 +1169,12 @@ unifying_example (state_item_number itm1,
             }
           if (TIME_LIMIT_ENFORCED)
             {
-              double time_passed = difftime (time (NULL), start);
+              double time_passed = (gethrxtime () - start) / 1e9;
               if (!assurance_printed && time_passed > ASSURANCE_LIMIT
                   && stage3result)
                 {
                   fputs ("Productions leading up to the conflict state found.  "
-                         "Still finding a possible unifying counterexample...",
+                         "Still searching for a possible unifying counterexample...",
                          stderr);
                   assurance_printed = true;
                 }
@@ -1181,8 +1186,7 @@ unifying_example (state_item_number itm1,
             }
           generate_next_states (ss, conflict1, conflict2);
         }
-      gl_sortedlist_remove (ssb_queue,
-                            (gl_listelement_compar_fn) ssb_comp, ssb);
+      gl_sortedlist_remove (ssb_queue, ssb_comp, ssb);
     }
 cex_search_end:;
   if (!cex)
@@ -1205,25 +1209,32 @@ cex_search_end:;
   return cex;
 }
 
-static time_t cumulative_time;
+static xtime_t cumulative_time;
 
 void
 counterexample_init (void)
 {
-  /* Recognize $TIME_LIMIT.  Not a public feature, just to help
-     debugging.  If we need something public, a %define/-D/-F variable
-     would be more appropriate. */
+  // Check cex.timeout.
   {
-    const char *cp = getenv ("TIME_LIMIT");
-    if (cp)
+    const char *variable = "cex.timeout";
+    char *cp = muscle_percent_define_get (variable);
+    if (*cp != '\0')
       {
         char *end = NULL;
-        double v = strtod (cp, &end);
-        if (*end == '\0' && errno == 0)
+        double v = c_strtod (cp, &end);
+        if (*end == '\0' && errno == 0 && v >= 0)
           time_limit = v;
+        else
+          {
+            location loc = muscle_percent_define_get_loc (variable);
+            complain (&loc, complaint,
+                      _("invalid value for %%define variable %s: %s"),
+                      quote (variable), quote_n (1, cp));
+          }
       }
-    }
-  time (&cumulative_time);
+    free (cp);
+  }
+  cumulative_time = gethrxtime ();
   scp_set = bitset_create (nstates, BITSET_FIXED);
   rpp_set = bitset_create (nstates, BITSET_FIXED);
   state_items_init ();
@@ -1270,9 +1281,8 @@ counterexample_report (state_item_number itm1, state_item_number itm2,
       if (reduce_prod_reached)
         bitset_set (rpp_set, si->state->number);
     }
-  time_t t = time (NULL);
   counterexample *cex
-    = difftime (t, cumulative_time) < CUMULATIVE_TIME_LIMIT
+    = (gethrxtime () - cumulative_time) / 1e9 < CUMULATIVE_TIME_LIMIT
     ? unifying_example (itm1, itm2, shift_reduce, shortest_path, next_sym)
     : example_from_path (shift_reduce, itm2, shortest_path, next_sym);
 

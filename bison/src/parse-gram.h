@@ -2,8 +2,8 @@
 
 /* Bison interface for Yacc-like parsers in C
 
-   Copyright (C) 1984, 1989-1990, 2000-2015, 2018-2021 Free Software Foundation,
-   Inc.
+   Copyright (C) 1984, 1989-1990, 2000-2015, 2018-2022, 2025-2026 Free Software
+   Foundation, Inc.
 
    This program is free software: you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -53,11 +53,11 @@
 extern int gram_debug;
 #endif
 /* "%code requires" blocks.  */
-#line 21 "src/parse-gram.y"
+#line 22 "src/parse-gram.y"
 
   #include "symlist.h"
   #include "symtab.h"
-#line 268 "src/parse-gram.y"
+#line 274 "src/parse-gram.y"
 
   typedef enum
   {
@@ -66,7 +66,7 @@ extern int gram_debug;
     param_parse  = 1 << 1,
     param_both   = param_lex | param_parse
   } param_type;
-#line 737 "src/parse-gram.y"
+#line 751 "src/parse-gram.y"
 
   #include "muscle-tab.h"
   typedef struct
@@ -224,7 +224,7 @@ struct GRAM_LTYPE
 int gram_parse (void);
 
 /* "%code provides" blocks.  */
-#line 27 "src/parse-gram.y"
+#line 28 "src/parse-gram.y"
 
   /* Initialize unquote.  */
   void parser_init (void);

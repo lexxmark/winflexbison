@@ -1,7 +1,7 @@
 /* Locations for Bison
 
-   Copyright (C) 2002, 2005-2015, 2018-2021 Free Software Foundation,
-   Inc.
+   Copyright (C) 2002, 2005-2015, 2018-2022, 2025-2026 Free Software
+   Foundation, Inc.
 
    This file is part of Bison, the GNU Compiler Compiler.
 
@@ -268,18 +268,13 @@ caret_set_file (const char *file)
   if (!caret_info.pos.file)
     {
       caret_info.pos.file = file;
-      /* Windows port: open in binary mode ("rb"), not text ("r").  The caret
-         code smashes \r\n to \n itself (caret_getc_internal) and relies on
-         ftell/fseek returning true byte offsets to seek line starts; MSVC text
-         mode translates CRLF and desyncs those offsets, producing garbled or
-         empty source-line echoes in caret diagnostics.  On POSIX "r"=="rb". */
       if ((caret_info.file = fopen (caret_info.pos.file, "rb")))
         {
           /* If the file is not regular (imagine #line 1 "/dev/stdin"
              in the input file for instance), don't try to quote the
-             file.  Keep caret_info.file set so that we don't try to
-             open it again, but leave caret_info.file NULL so that we
-             don't try to quote it. */
+             file.  Keep caret_info.pos.file set so that we don't try
+             to open it again, but leave caret_info.file NULL so that
+             we don't try to quote it. */
           struct stat buf;
           if (fstat (_fileno (caret_info.file), &buf) == 0
               && buf.st_mode & S_IFREG)

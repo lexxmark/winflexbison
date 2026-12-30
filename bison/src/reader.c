@@ -1,7 +1,7 @@
 /* Input parser for Bison
 
    Copyright (C) 1984, 1986, 1989, 1992, 1998, 2000-2003, 2005-2007,
-   2009-2015, 2018-2021 Free Software Foundation, Inc.
+   2009-2015, 2018-2022, 2025-2026 Free Software Foundation, Inc.
 
    This file is part of Bison, the GNU Compiler Compiler.
 
@@ -955,6 +955,10 @@ check_and_convert_grammar (void)
   if (!eoftoken)
     {
       eoftoken = symbol_get ("YYEOF", empty_loc);
+      if (eoftoken->content->class == nterm_sym)
+        complain (&eoftoken->location, complaint,
+                  _("rule given for %s, which is a token"),
+                  eoftoken->tag);
       eoftoken->content->class = token_sym;
       eoftoken->content->number = 0;
       /* Value specified by POSIX.  */

@@ -82,7 +82,7 @@ add_subdirectory(flex)
 add_subdirectory(bison)
 add_subdirectory(winflexbison)
 
-# Opt-in: run the full bison GNU Autotest (776 groups) under MSYS2 as one ctest
+# Opt-in: run the full bison GNU Autotest (779 groups) under MSYS2 as one ctest
 # test. It is a POSIX-shell harness so it can't be a native ctest test, but this
 # lets `ctest` drive it when explicitly enabled. Default OFF keeps the gate
 # dependency-free. Passes iff run.sh reports 0 unexpected failures.

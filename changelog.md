@@ -10,6 +10,10 @@
   * fixed MSVC warnings in scanners made with -f/-F (with --wincompat), yymore() and --emit=c99
   * FLEX_TMP_DIR is gone: it has done nothing since 2.5.25, and temporary files go to TMP
   * fixed win_bison --html crashing when xsltproc is on PATH
+  * win_bison now has the fixes made upstream since bison 3.8.2 (up to 2026-07-30, except 089c39aa)
+  * fixed win_bison crashing on a grammar with a rule named YYEOF
+  * new -Dcex.timeout=SECONDS limits the search for counterexamples (-Wcex)
+  * no more false warnings when a grammar contains m4_ or b4_ names
   * fixed an out-of-bounds read in C++ GLR parsers (glr2.cc) after a syntax error
 
 ### version 2.5.26

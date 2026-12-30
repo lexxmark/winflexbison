@@ -1,6 +1,6 @@
 # Interface with the scanner.                           -*- Autotest -*-
 
-# Copyright (C) 2019-2021 Free Software Foundation, Inc.
+# Copyright (C) 2019-2022, 2025-2026 Free Software Foundation, Inc.
 
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -308,7 +308,7 @@ AT_FULL_COMPILE([input])
 # lalr1.cc uses 'translate_table' (and yytranslate_).
 # lalr1.d uses 'byte[] translate_table =' (and yytranslate_).
 # lalr1.java uses 'byte[] translate_table_ =' (and yytranslate_).
-AT_CHECK([[$EGREP -c 'yytranslate\[\]|translate_table\[\]|translate_table =|translate_table_ =' input.]AT_LANG_EXT],
+AT_CHECK([[$EGREP -c 'yytranslate\[]|translate_table\[]|translate_table =|translate_table_ =' input.]AT_LANG_EXT],
          [ignore],
          [AT_D_IF([AT_TOKEN_RAW_IF([0], [0])],
                   [AT_TOKEN_RAW_IF([0], [1])])[

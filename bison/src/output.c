@@ -1,7 +1,7 @@
 /* Output the generated parsing program for Bison.
 
-   Copyright (C) 1984, 1986, 1989, 1992, 2000-2015, 2018-2021 Free
-   Software Foundation, Inc.
+   Copyright (C) 1984, 1986, 1989, 1992, 2000-2015, 2018-2022, 2025-2026
+   Free Software Foundation, Inc.
 
    This file is part of Bison, the GNU Compiler Compiler.
 
@@ -107,20 +107,45 @@ GENERATE_MUSCLE_INSERT_TABLE (muscle_insert_symbol_number_table, symbol_number)
 GENERATE_MUSCLE_INSERT_TABLE (muscle_insert_item_number_table, item_number)
 GENERATE_MUSCLE_INSERT_TABLE (muscle_insert_state_number_table, state_number)
 
+
 /*----------------------------------------------------------------.
 | Print to OUT a representation of CP quoted and escaped for M4.  |
+|                                                                 |
+| Keep sync'ed with obstack_escape.                               |
 `----------------------------------------------------------------*/
 
 static void
 output_escaped (FILE *out, const char *cp)
 {
-  for (; *cp; cp++)
+  for (; *cp; ++cp)
     switch (*cp)
       {
       case '$': fputs ("$][", out); break;
       case '@': fputs ("@@",  out); break;
       case '[': fputs ("@{",  out); break;
       case ']': fputs ("@}",  out); break;
+
+      case 'b':
+        if (STRPREFIX_LIT ("b4_", cp))
+          {
+            fputs ("b4@'_", out);
+            cp += strlen ("b4_") - 1;
+            break;
+          }
+        else
+          goto append;
+
+      case 'm':
+        if (STRPREFIX_LIT ("m4_", cp))
+          {
+            fputs ("m4@'_", out);
+            cp += strlen ("m4_") - 1;
+            break;
+          }
+        else
+          goto append;
+
+      append:
       default:  fputc (*cp,   out); break;
       }
 }
@@ -797,6 +822,7 @@ output_skeleton (void)
     /* The ugly cast is because gnulib gets the const-ness wrong.  */
 #if 0
     pid = create_pipe_bidi ("m4", m4, argv,
+                            /* dll_dirs */ NULL,
                             /* directory */ NULL,
                             /* null_stderr */ false,
                             /* slave_process */ true,

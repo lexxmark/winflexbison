@@ -1,7 +1,7 @@
 # Checking GLR Parsing: Regression Tests           -*- Autotest -*-
 
-# Copyright (C) 2002-2003, 2005-2007, 2009-2015, 2018-2021 Free Software
-# Foundation, Inc.
+# Copyright (C) 2002-2003, 2005-2007, 2009-2015, 2018-2022, 2025-2026
+# Free Software Foundation, Inc.
 
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -294,11 +294,8 @@ FILE *input;
       return 0;
     else
       {
-        char *s;
         assert (strlen (buf) < sizeof buf - 1);
-        s = YY_CAST (char *, malloc (strlen (buf) + 1));
-        strcpy (s, buf);
-        ]AT_VAL[ = s;
+        ]AT_VAL[ = strdup (buf);
         return 'V';
       }
     break;

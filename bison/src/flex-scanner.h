@@ -1,7 +1,7 @@
 /* Common parts between scan-code.l, scan-gram.l, and scan-skel.l.
 
-   Copyright (C) 2006, 2009-2015, 2018-2021 Free Software Foundation,
-   Inc.
+   Copyright (C) 2006, 2009-2015, 2018-2022, 2025-2026 Free Software
+   Foundation, Inc.
 
    This file is part of Bison, the GNU Compiler Compiler.
 
@@ -105,6 +105,9 @@ static struct obstack obstack_for_string;
 
 # define STRING_GROW()                                  \
   obstack_grow (&obstack_for_string, yytext, yyleng)
+
+# define STRING_SGROW(String)                   \
+  obstack_sgrow (&obstack_for_string, String)
 
 # define STRING_FINISH()                                \
   (last_string = obstack_finish0 (&obstack_for_string))

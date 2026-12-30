@@ -2,7 +2,7 @@
 
 This adopts the **full upstream GNU Bison test suite** (the `.at` autotest files)
 and runs it against the built `win_bison.exe`. It is the "adopt all bison tests"
-path — 776 test groups — and complements the Windows-native CTest suites under
+path — 779 test groups — and complements the Windows-native CTest suites under
 `tests/bison/` (compile-run + golden-diff) and `tests/flex/`.
 
 Unlike those, autotest is a POSIX-shell harness, so this runner needs **MSYS2**;
@@ -75,7 +75,7 @@ tests/bison-autotest/run.sh -j24          # your own -j is left alone
 ```
 
 Always pass a *count* with `-j`: bare `-j` means "one job per test group" to
-autotest, i.e. 776 of them.
+autotest, i.e. 779 of them.
 
 **`$PATH` must be MSYS-style inside the shell** (`/c/msys64/mingw64/bin`, not
 `C:\msys64\mingw64\bin`). Autotest splits `$PATH` on `:`, so a drive letter tears
@@ -111,33 +111,33 @@ invalid bytes (e.g. `0xFF`) are printed as `\xff` or raw rather than upstream's
 octal `\377`, because win_bison's Windows locale treats `0x80`–`0xFF` as
 printable:
 - **4** (`input.at`) — Invalid inputs.
-- **78** (`named-refs.at`) — Stray symbols in brackets.
+- **80** (`named-refs.at`) — Stray symbols in brackets.
 
 *Caret geometry under multibyte text* — the `^~~~` span is measured in bytes
 rather than display columns, so it overshoots:
-- **149, 150** (`diagnostics.at`) — Tabulations and multibyte characters.
-- **152** (`diagnostics.at`) — Complaints from M4 (one column too wide).
+- **151, 152** (`diagnostics.at`) — Tabulations and multibyte characters.
+- **154** (`diagnostics.at`) — Complaints from M4 (one column too wide).
 
 *CR surviving into the echoed source line*: `xfopen` reads text-mode and strips
 CR, but `location.c`'s caret reader opens binary for true byte offsets, so a
 CRLF grammar keeps the CR upstream has dropped:
-- **154** (`diagnostics.at`) — CR NL.
+- **156** (`diagnostics.at`) — CR NL.
 
 *ASCII fallbacks where upstream prints Unicode glyphs* (• for the item dot, ↳ in
 derivations, ε for empty). The port `#if 0`s bison's glyph machinery and drops
 `<unicodeio.h>` because gnulib's unicodeio module is not vendored, so the
 conversion cannot be linked. Vendoring unicodeio would fix them:
-- **159, 160** (`diagnostics.at`) — Counterexamples, Deep Counterexamples.
+- **161, 162** (`diagnostics.at`) — Counterexamples, Deep Counterexamples.
 
 *win_bison in-process-m4 limitation* (candidate for a future fix): skeleton
 complaints emitted via `b4_cat`/`@complain` during macro-argument expansion do
 not reach `scan-skel`, so the diagnostics are dropped and the exit code is not
 set:
-- **165** (`skeletons.at`) — Complaining during macro argument expansion.
-- **166** (`skeletons.at`) — Fatal errors make M4 exit immediately.
+- **167** (`skeletons.at`) — Complaining during macro argument expansion.
+- **168** (`skeletons.at`) — Fatal errors make M4 exit immediately.
 
 *Upstream skeleton bug, fixed here (no longer an xfail)*:
-- **764** (`glr-regression.at`, `glr2.cc`) — the **generated** parser tripped a
+- **767** (`glr-regression.at`, `glr2.cc`) — the **generated** parser tripped a
   libstdc++ assertion, `vector<bool>::operator[]` with `__n >= size()`: a real
   out-of-bounds access in upstream bison 3.8.2's `glr2.cc`. It happened under WSL
   too, silently, because Ubuntu's g++ builds without `_GLIBCXX_ASSERTIONS` while
@@ -147,13 +147,13 @@ set:
   only test that catches it.
 
 *Unexplained*:
-- **124** (`output.at`, `api.location.file="$at_dir/…"`) — fails on MSYS2 and
+- **126** (`output.at`, `api.location.file="$at_dir/…"`) — fails on MSYS2 and
   under WSL alike, with no identified cause. The perl in-place substitution plus
   shell heredoc it depends on is the suspect. It was briefly delisted on the
   strength of a partial run that showed it passing; full runs on either host
   contradict that.
 
-Groups **129** and **283–287** (filenames containing NTFS-illegal characters:
+Groups **131** and **286–290** (filenames containing NTFS-illegal characters:
 `: < > | "`) are no longer listed. They *failed* under the previous WSL runner —
 the Linux side created such a file on its own filesystem and win_bison then could
 not open it — but under MSYS2 the create fails up front and autotest skips the
@@ -164,9 +164,9 @@ The adjusted summary prints `expected failures (xfail): …` and
 
 ## Status
 
-The harness drives win_bison over all 776 groups with the C/C++ compile tiers
+The harness drives win_bison over all 779 groups with the C/C++ compile tiers
 live. Normalization plus a series of win_bison fixes (caret binary read, binary
 output files, b4_cat `_m4eof`, `/utf-8` glyphs, fixit backup, `/dev/null` → `NUL`
 in `xfopen`) took failures from ~200 down to the twelve documented xfails above;
-the `glr2.cc` backport (764) then made it eleven.
+the `glr2.cc` backport (767) then made it eleven.
 See `docs/specs/03-test-adoption/spec.md` (BISON) for the phased plan.

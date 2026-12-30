@@ -1,7 +1,7 @@
 # Checking skeleton support.                     -*- Autotest -*-
 
-# Copyright (C) 2007, 2009-2015, 2018-2021 Free Software Foundation,
-# Inc.
+# Copyright (C) 2007, 2009-2015, 2018-2022, 2025-2026 Free Software
+# Foundation, Inc.
 
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -321,6 +321,68 @@ start: ;
 
 AT_BISON_CHECK([[input.y]], [[1]], [[]],
 [[input.y: fatal error: too many arguments for @output directive in skeleton
+]])
+
+AT_CLEANUP
+
+
+## ---------------------- ##
+## Suspicious sequences.  ##
+## ---------------------- ##
+
+AT_SETUP([[Suspicious sequences]])
+
+# <https://lists.gnu.org/r/bug-bison/2021-10/msg00026.html>.
+
+# We must escape m4_foo as m4@&t@_foo to avoid Autotest's protection
+# against its own suspicious sequences.
+AT_DATA([[skel.c]],
+[[m4@&t@_include(b4_skeletonsdir/[c.m4])
+m4@&t@_divert_push(0)d@&t@nl
+@output(b4_parser_file_name@)d@&t@nl
+]b4_user_pre_prologue[
+]b4_user_post_prologue[
+b4_poison
+m4@&t@_poison
+]b4_epilogue[
+
+m4@&t@_divert_pop(0)
+]])
+
+AT_DATA([[input1.y]],
+[[%skeleton "./skel.c"
+%{
+  myb4_user
+  mym4_user
+  b4_user
+  m4@&t@_user
+%}
+%%
+b4_user: "b4_user";
+%%
+b4_user
+m4@&t@_user
+]])
+
+AT_BISON_CHECK([[input1.y]], [], [],
+[[input1.tab.c:12: warning: suspicious sequence in the output: b4_poison [-Wother]
+input1.tab.c:13: warning: suspicious sequence in the output: m4@&t@_poison [-Wother]
+]])
+
+# Regression test for <https://github.com/akimd/bison/issues/91>.
+AT_DATA([[input2.y]],
+[[%define parse.trace {m4@&t@_foo}
+%debug
+%%
+exp:
+]])
+
+AT_BISON_CHECK([[input2.y]], [1], [],
+[[input2.y:1.1-28: warning: %define variable 'parse.trace' requires keyword values [-Wdeprecated]
+input2.y:1.1-28: error: invalid value for %define Boolean variable 'parse.trace'
+input2.y:2.1-6: error: %define variable 'parse.trace' redefined
+input2.y:1.1-28: note: previous definition
+input2.y: warning: fix-its can be applied.  Rerun with option '--update'. [-Wother]
 ]])
 
 AT_CLEANUP

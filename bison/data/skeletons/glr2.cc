@@ -1,6 +1,7 @@
 # C++ GLR skeleton for Bison
 
-# Copyright (C) 2002-2015, 2018-2021 Free Software Foundation, Inc.
+# Copyright (C) 2002-2015, 2018-2022, 2025-2026 Free Software
+# Foundation, Inc.
 
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -482,6 +483,10 @@ namespace
 # include <setjmp.h>
 # define YYJMP_BUF jmp_buf
 # define YYSETJMP(Env) setjmp (Env)
+/* Pacify GCC <https://gcc.gnu.org/bugzilla/show_bug.cgi?id=21161>.  */
+#if defined __GNUC__ && 4 < __GNUC__ + (6 <= __GNUC_MINOR__)
+# pragma GCC diagnostic ignored "-Wclobbered"
+#endif
 /* Pacify Clang and ICC.  */
 # define YYLONGJMP(Env, Val)                    \
  do {                                           \
@@ -818,7 +823,7 @@ namespace ]b4_namespace_ref[
   class ]b4_parser_class[::glr_state
   {
   public:
-    glr_state ()
+    glr_state () YY_NOEXCEPT
       : yyresolved (false)
       , yylrState (0)
       , yyposn (0)
@@ -1416,7 +1421,7 @@ namespace
   class glr_stack_item
   {
   public:
-    glr_stack_item (bool state = true)
+    glr_stack_item (bool state = true) YY_NOEXCEPT
       : is_state_ (state)]b4_parse_assert_if([[
       , magic_ (MAGIC)]])[
     {

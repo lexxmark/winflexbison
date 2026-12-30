@@ -24,7 +24,7 @@
 #   BISON=/path/to/win_bison.exe WORK=/tmp/x tests/bison-autotest/run.sh
 #
 # Ranges are how CI stays inside AppVeyor's 60-minute per-job limit: the two
-# autotest cells run "-490" and "491-" rather than one cell running all 776
+# autotest cells run "-490" and "491-" rather than one cell running all 779
 # groups, which timed out at group 730. The halves are exhaustive and disjoint,
 # and each scores its own failures against the full BISON_XFAIL list below --
 # groups from the other half never fail because they never run.
@@ -225,20 +225,20 @@ LOC
 # Expected failures. See README.md. Three kinds:
 #
 # NTFS-illegal filenames (a Windows process cannot create/open these):
-#   129          output.at    name with : < > | ...
-#   283-287      synclines.at  name containing " quote chars
+#   131          output.at    name with : < > | ...
+#   286-290      synclines.at  name containing " quote chars
 #
 # win_bison in-process-m4 limitation (candidate for a future fix): skeleton
 # complaints emitted via b4_cat/@complain during macro-argument expansion do
 # not reach scan-skel, so these diagnostics are dropped:
-#   165  skeletons.at  Complaining during macro argument expansion
-#   166  skeletons.at  Fatal errors make M4 exit immediately
+#   167  skeletons.at  Complaining during macro argument expansion
+#   168  skeletons.at  Fatal errors make M4 exit immediately
 #
 # win_bison diagnostic byte-escaping differs (locale/quotearg): high/invalid
 # bytes (e.g. 0xFF) print as \xff or raw instead of upstream's octal \377,
 # because win_bison's Windows locale treats 0x80-0xFF as printable:
 #   4   input.at      Invalid inputs
-#   78  named-refs.at Stray symbols in brackets
+#   80  named-refs.at Stray symbols in brackets
 #
 # Formerly listed here, now expected to pass:
 #   314  actions.at  Invalid uses of %empty -- fixed by the caret_free() call
@@ -247,14 +247,14 @@ LOC
 #        rename(). It was allowlisted before that fix landed and blamed on the
 #        9p /tmp share, which was a misdiagnosis. A failure here now means the
 #        handle-release regressed -- treat it as a real defect.
-#   124  output.at   api.location.file="$at_dir/..." -- passes, but with no
+#   126  output.at   api.location.file="$at_dir/..." -- passes, but with no
 #        identified fix; the perl in-place substitution plus heredoc it relies
 #        on may still be environment-sensitive.
 # win_bison prints ASCII fallbacks where upstream prints Unicode glyphs (• for
 # the item dot, ↳ in derivations, ε for empty). The port #if 0's bison's glyph
 # machinery and drops <unicodeio.h> because gnulib's unicodeio module is not
 # vendored, so the conversion cannot be linked:
-#   159, 160  diagnostics.at  Counterexamples
+#   161, 162  diagnostics.at  Counterexamples
 # These only run where en_US.UTF-8 exists (see the AT_SKIP_IF in
 # diagnostics.at), so they surface on Ubuntu 20.04/AppVeyor but silently skip
 # on distros carrying only C.UTF-8. Vendoring unicodeio would fix them.
@@ -264,31 +264,31 @@ LOC
 # failure-dump path below be exercised (BISON_XFAIL= makes a known xfail
 # report as unexpected).
 #
-# Groups 129 and 283-287 (filenames with NTFS-illegal characters) are NOT here:
+# Groups 131 and 286-290 (filenames with NTFS-illegal characters) are NOT here:
 # the create fails up front and autotest skips them, which is the honest
 # outcome. They were xfails under the previous WSL runner, where the Linux side
 # could create a file Windows then could not open.
 #
-# 124 fails here and failed under WSL too, with no identified cause (see
+# 126 fails here and failed under WSL too, with no identified cause (see
 # README). It was briefly delisted on the strength of a partial run that showed
 # it passing; full runs contradict that.
 #
-# 764 (glr-regression.at, glr2.cc) used to be here: the generated parser read
+# 767 (glr-regression.at, glr2.cc) used to be here: the generated parser read
 # a vector<bool> out of bounds, which MSYS2's g++ catches with
 # _GLIBCXX_ASSERTIONS. It is an upstream bison 3.8.2 bug; the port now carries
-# the fix (catalog 6m). If 764 fails again, the patch was lost -- do NOT hide it
+# the fix (catalog 6m). If 767 fails again, the patch was lost -- do NOT hide it
 # by disabling assertions.
-BISON_XFAIL="${BISON_XFAIL-4 78 124 149 150 152 154 159 160 165 166}"
+BISON_XFAIL="${BISON_XFAIL-4 80 126 151 152 154 156 161 162 167 168}"
 
 # Run in parallel by default. The suite is almost pure process-spawn cost --
 # ~17,600 checks, and MSYS2 emulates fork() by copying the process image, so
-# each spawn runs ~10x a Linux one -- and the 776 groups are independent, each
+# each spawn runs ~10x a Linux one -- and the 779 groups are independent, each
 # in its own directory. Measured on a 32-core box: -j16 took 185s against ~25min
 # serial, with all 776 verdicts identical to the serial run (not just the same
 # summary), so this trades nothing for the speedup.
 #
 # Always pass an explicit count: bare -j means "one job per test group" to
-# autotest, i.e. 776 of them. WFB_JOBS overrides; WFB_JOBS=1 restores serial,
+# autotest, i.e. 779 of them. WFB_JOBS overrides; WFB_JOBS=1 restores serial,
 # which is what CI uses (a small shared worker gains little from -j and the
 # autotest cell is the only deep signal on win_bison's behaviour). Capped at 16
 # because that is the width actually verified.

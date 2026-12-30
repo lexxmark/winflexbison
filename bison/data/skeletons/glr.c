@@ -2,7 +2,8 @@
 
 # GLR skeleton for Bison
 
-# Copyright (C) 2002-2015, 2018-2021 Free Software Foundation, Inc.
+# Copyright (C) 2002-2015, 2018-2022, 2025-2026 Free Software
+# Foundation, Inc.
 
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -199,7 +200,7 @@ b4_glr_cc_if([],
 [b4_header_if(
 [b4_output_begin([b4_spec_header_file])
 b4_copyright([Skeleton interface for Bison GLR parsers in C],
-             [2002-2015, 2018-2021])[
+             [2002-2015, 2018-2022, 2025-2026])[
 ]b4_cpp_guard_open([b4_spec_mapped_header_file])[
 ]b4_shared_declarations[
 ]b4_cpp_guard_close([b4_spec_mapped_header_file])[
@@ -213,7 +214,7 @@ b4_copyright([Skeleton interface for Bison GLR parsers in C],
 
 b4_output_begin([b4_parser_file_name])
 b4_copyright([Skeleton implementation for Bison GLR parsers in C],
-             [2002-2015, 2018-2021])[
+             [2002-2015, 2018-2022, 2025-2026])[
 /* C GLR parser skeleton written by Paul Hilfinger.  */
 
 ]b4_disclaimer[
@@ -306,6 +307,10 @@ static YYLTYPE yyloc_default][]b4_yyloc_default;])[
 # include <setjmp.h>
 # define YYJMP_BUF jmp_buf
 # define YYSETJMP(Env) setjmp (Env)
+/* Pacify GCC <https://gcc.gnu.org/bugzilla/show_bug.cgi?id=21161>.  */
+#if defined __GNUC__ && 4 < __GNUC__ + (6 <= __GNUC_MINOR__)
+# pragma GCC diagnostic ignored "-Wclobbered"
+#endif
 /* Pacify Clang and ICC.  */
 # define YYLONGJMP(Env, Val)                    \
  do {                                           \
