@@ -114,6 +114,10 @@ init:
 # (gcc 16.2.0-6 split gcc-libs into libgcc and friends, and everything else on
 # the image still depended on the old gcc-libs).
 #
+# gdb-multiarch goes first. The image has it, it needs the exact same version of
+# gdb, and MSYS2 shipped a new gdb without a matching one, so -Syuu refused to
+# upgrade anything (build 1.0.206). Nothing here uses a debugger.
+#
 # The baseline clone is required too: two groups read fixtures from it
 # (regression.at wants src/parse-gram.y, torture.at wants tests/linear), and
 # run.sh looks for it at PORT_ROOT/../upstream/bison -- which exists in the
@@ -135,6 +139,7 @@ init:
 # redden a build over an optional extra.
 install:
   - if "%WFB_JOB%"=="build" if "%VSVERSION%"=="17 2022" if "%platform%"=="x64" if "%configuration%"=="Release" (choco install ldc -y --no-progress || echo LDC install failed - the D compile check will not run)
+  - if "%WFB_JOB%"=="autotest" C:\msys64\usr\bin\bash -lc "pacman -R --noconfirm mingw-w64-x86_64-gdb-multiarch || true"
   - if "%WFB_JOB%"=="autotest" C:\msys64\usr\bin\bash -lc "pacman -Syuu --noconfirm"
   - if "%WFB_JOB%"=="autotest" C:\msys64\usr\bin\bash -lc "pacman -Syuu --noconfirm"
   - if "%WFB_JOB%"=="autotest" C:\msys64\usr\bin\bash -lc "pacman -S --noconfirm --needed autoconf2.71 m4 perl diffutils sed grep gawk mingw-w64-x86_64-gcc"
