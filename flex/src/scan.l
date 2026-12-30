@@ -113,8 +113,11 @@ extern const char *escaped_qstart, *escaped_qend;
         add_action("]""]"); \
         line_directive_out(NULL, NULL, 0); \
         add_action("\tM4_HOOK_STATE_CASE_BREAK\n"); \
-    } else \
+    } else { \
+        if (doing_codeblock) \
+            add_action("]""]"); \
         line_directive_out(NULL, NULL, 0); \
+    } \
 } while (0)
 
 #define END_CODEBLOCK do { \
@@ -165,6 +168,9 @@ void context_call(char *);
 void legacy_call(char *);
 void context_member(char *, const char *);
 static char *whole_call(const char *);
+static const char *first_top_level_comma(const char *);
+static void add_action_escaped(const char *);
+static void add_action_quoted(const char *);
 #undef yyreject
 %}
 %%
@@ -185,14 +191,18 @@ static char *whole_call(const char *);
 	^"%x"{NAME}?	return XSCDECL;
 	^"%{".*{NL}	START_CODEBLOCK(false);
     ^"%top"[[:blank:]]*"{"[[:blank:]]*{NL}    {
-		char trampoline[512];
+		char trampoline[MAXLINE*2];
+		char filename[MAXLINE];
                 brace_start_line = linenum;
                 ++linenum;
+		escape_filename(filename, sizeof(filename),
+				infilename?infilename:"<stdin>");
 		snprintf(trampoline, sizeof(trampoline),
 			 "M4_HOOK_TRACE_LINE_FORMAT(%d, [[%s]])",
-			 linenum, infilename?infilename:"<stdin>");
+			 linenum, filename);
                 if (ctrl.gen_line_dirs)
                     buf_strappend(&top_buf, trampoline);
+                buf_strappend(&top_buf, M4QSTART);
                 brace_depth = 1;
                 yy_push_state(CODEBLOCK_MATCH_BRACE);
             }
@@ -324,6 +334,7 @@ static char *whole_call(const char *);
     "}"     {
                 if( --brace_depth == 0){
                     /* TODO: Matched. */
+                    buf_strappend(&top_buf, M4QEND);
                     yy_pop_state();
                 }else
                     buf_strnappend(&top_buf, yytext, yyleng);
@@ -392,7 +403,15 @@ static char *whole_call(const char *);
 	{WS}		option_sense = true;
 
 	"="		return '=';
-	[[:digit:]]+	{nmval = atoi(yytext); return TOK_NUMERIC;}
+	[[:digit:]]+	{
+		long n;
+
+		errno = 0;
+		n = strtol(yytext, NULL, 10);
+		/* -1 stands for a number too large for an int. */
+		nmval = errno == ERANGE || n > INT_MAX ? -1 : (int) n;
+		return TOK_NUMERIC;
+	}
 
 	no		option_sense = ! option_sense;
 
@@ -494,20 +513,23 @@ static char *whole_call(const char *);
 	yyget_lloc      ctrl.no_yyget_lloc = ! option_sense;
 	yyset_lloc      ctrl.no_yyset_lloc = ! option_sense;
 
-	bufsize		return TOK_BUFSIZE;
-	emit		return TOK_EMIT;
-	extra-type	return TOK_EXTRA_TYPE;
-	outfile		return TOK_OUTFILE;
-	prefix		return TOK_PREFIX;
-	yyclass		return TOK_YYCLASS;
-	yylmax		return TOK_YYLMAX;
-	yydecl		return TOK_YYDECL;
-	yyterminate	return TOK_YYTERMINATE;
-	pre-action	return TOK_PREACTION;
-	post-action	return TOK_POSTACTION;
-	user-init	return TOK_USERINIT;
-	header(-file)?      return TOK_HEADER_FILE;
-	tables-file         return TOK_TABLES_FILE;
+	/* These options take a value. yylval carries the line of the
+	 * option, where the parser reports a missing value.
+	 */
+	bufsize		yylval = linenum; return TOK_BUFSIZE;
+	emit		yylval = linenum; return TOK_EMIT;
+	extra-type	yylval = linenum; return TOK_EXTRA_TYPE;
+	outfile		yylval = linenum; return TOK_OUTFILE;
+	prefix		yylval = linenum; return TOK_PREFIX;
+	yyclass		yylval = linenum; return TOK_YYCLASS;
+	yylmax		yylval = linenum; return TOK_YYLMAX;
+	yydecl		yylval = linenum; return TOK_YYDECL;
+	yyterminate	yylval = linenum; return TOK_YYTERMINATE;
+	pre-action	yylval = linenum; return TOK_PREACTION;
+	post-action	yylval = linenum; return TOK_POSTACTION;
+	user-init	yylval = linenum; return TOK_USERINIT;
+	header(-file)?      yylval = linenum; return TOK_HEADER_FILE;
+	tables-file         yylval = linenum; return TOK_TABLES_FILE;
 	tables-verify   {
                     tablesverify = option_sense;
                     if (!tablesext && option_sense)
@@ -547,8 +569,8 @@ static char *whole_call(const char *);
 
 
 <SECT2PROLOG>{
-	^"%{".*	++bracelevel; yyless( 2 );	/* eat only %{ */
-	^"%}".*	--bracelevel; yyless( 2 );	/* eat only %} */
+	^"%{".*		++bracelevel; add_action_quoted(yytext + 2);
+	^"%}".*		--bracelevel; add_action_quoted(yytext + 2);
 
 	^{WS} START_CODEBLOCK(true); /* indented code in prolog */
 
@@ -561,6 +583,9 @@ static char *whole_call(const char *);
             mark_prolog();
             BEGIN(SECT2);
         } else {
+            /* Let CODEBLOCK read the line, which escapes any m4
+             * quote delimiter in it. */
+            yyless( 0 );
             START_CODEBLOCK(true);
         }
     }
@@ -582,6 +607,7 @@ static char *whole_call(const char *);
 			indented_code = false;
 			doing_codeblock = true;
 			bracelevel = 1;
+			add_action(M4QSTART);
 			BEGIN(PERCENT_BRACE_ACTION);
 			}
 
@@ -612,6 +638,12 @@ static char *whole_call(const char *);
 				in_rule = false;
 				return '\n';
 				}
+			else
+				{
+				indented_code = false;
+				doing_codeblock = true;
+				add_action(M4QSTART);
+				}
 			}
 	{WS}"|".*{NL}	{
                         if (sf_skip_ws()){
@@ -637,6 +669,8 @@ static char *whole_call(const char *);
                     yyless( yyleng - 2 );	/* put back '/', '*' */
                     bracelevel = 0;
                     continued_action = false;
+                    doing_codeblock = true;
+                    add_action(M4QSTART);
                     BEGIN(ACTION);
                 }
 			}
@@ -662,6 +696,11 @@ static char *whole_call(const char *);
                     in_rule = false;
                     return '\n';
                     }
+                else
+                    {
+                    doing_codeblock = true;
+                    add_action(M4QSTART);
+                    }
             }
 			}
 
@@ -681,6 +720,11 @@ static char *whole_call(const char *);
                     doing_rule_action = true;
                     in_rule = false;
                     return '\n';
+                    }
+                else
+                    {
+                    doing_codeblock = true;
+                    add_action(M4QSTART);
                     }
             }
 			}
@@ -765,6 +809,11 @@ nmstr[yyleng - 2 - end_is_ws] = '\0';  /* chop trailing brace */
 			if ( (nmdefptr = ndlookup( nmstr )) == 0 )
 				format_synerr(
 					_( "undefined definition {%s}" ),
+						nmstr );
+
+			else if ( ndrecursive( nmstr ) )
+				format_synerr(
+					_( "definition {%s} is recursive" ),
 						nmstr );
 
 			else
@@ -934,6 +983,18 @@ nmstr[yyleng - 2 - end_is_ws] = '\0';  /* chop trailing brace */
 <NUM>{
 	[[:digit:]]+	{
 			yylval = myctoi( yytext );
+			if ( yylval < 0 )
+				{
+				char errmsg[MAXLINE];
+
+				snprintf( errmsg, sizeof(errmsg),
+					/* TRANSLATORS: A "repeat count" is a number
+					   in braces after a pattern, such as the 5
+					   in {2,5}. %s is that number. */
+					_( "the repeat count %s is too large" ), yytext );
+				synerr( errmsg );
+				FLEX_EXIT( EXIT_FAILURE );
+				}
 			return NUMBER;
 			}
 
@@ -1008,7 +1069,7 @@ nmstr[yyleng - 2 - end_is_ws] = '\0';  /* chop trailing brace */
 			if (ctrl.rewrite)
 				context_call(call);
 			else
-				add_action(call);
+				add_action_escaped(call);
 			free(call);
 	}
 	yyinput\(\) {
@@ -1035,12 +1096,29 @@ nmstr[yyleng - 2 - end_is_ws] = '\0';  /* chop trailing brace */
 				legacy_call(call);
 			free(call);
 	}
-	yyterminate\(\)|yyless\( {
+	yyterminate\(\) {
+			add_action("]""]");
+			add_action(yytext);
+			add_action("[""[");
+	}
+	yyless\( {
 			char *call = whole_call(yytext);
 
-			add_action("]""]");
-			add_action(call);
-			add_action("[""[");
+			if (ctrl.rewrite) {
+				const char *comma = first_top_level_comma(call + 6);
+				size_t len = strlen(call);
+
+				assert(len >= 8 && call[len - 1] == ')');
+				if (comma != NULL)
+					call[comma - call] = '\0';
+				else
+					call[len - 1] = '\0';
+				add_action("]""]M4_HOOK_YYLESS_OPEN[""[ ");
+				add_action_escaped(call + 7);
+				add_action(" ]""]M4_HOOK_YYLESS_CLOSE[""[");
+			} else {
+				add_action_escaped(call);
+			}
 			free(call);
 	}
 	(yyin|yyout|yyextra|yyleng|yytext|yyflexdebug)/[^[:alnum:]_] {
@@ -1066,7 +1144,7 @@ nmstr[yyleng - 2 - end_is_ws] = '\0';  /* chop trailing brace */
                 if (bracelevel <= 0) {
                    END_ACTION;
 
-                   doing_rule_action = false;
+                   doing_rule_action = doing_codeblock = false;
                    BEGIN(SECT2);
                 }
              }
@@ -1083,10 +1161,21 @@ nmstr[yyleng - 2 - end_is_ws] = '\0';  /* chop trailing brace */
 }
 <ACTION_STRING,CHARACTER_CONSTANT>{
         (\\\n)*         ACTION_ECHO;
-	\\(\\\n)*.	ACTION_ECHO;
+	/* A bracket is left for the quote delimiter rules to see. */
+	\\(\\\n)*[^\[\]\n]	ACTION_ECHO;
 	{NL}	++linenum; ACTION_ECHO; if (bracelevel <= 0) { BEGIN(SECT2); } else { BEGIN(ACTION); }
         .	ACTION_ECHO;
 }
+
+<PERCENT_BRACE_ACTION><<EOF>>	{
+			/* A missing %} is accepted, but the quote around a
+			 * code block still has to be closed. */
+			if (doing_codeblock) {
+				add_action("]""]");
+				doing_codeblock = false;
+			}
+			yyterminate();
+			}
 
 <COMMENT,CODE_COMMENT,COMMENT_DISCARD,ACTION,ACTION_STRING,CHARACTER_CONSTANT><<EOF>>	{
 			synerr( _( "EOF encountered inside an action" ) );
@@ -1185,10 +1274,11 @@ void set_input_file( char *file )
  * is written as YY_CALL_INPUT(), which is input() for a C compiler and
  * yyinput() for a C++ compiler, as in 2.6.4. A C++ scanner has the
  * yyinput member and keeps the call. */
-/* has_top_level_comma - whether a comma separates arguments in the call
- * that starts at the opening parenthesis in ARGS. A comma inside a nested
- * call or a cast, or inside a string or character constant, does not. */
-static bool has_top_level_comma(const char *args) {
+/* first_top_level_comma - return a pointer to the first comma separating
+ * arguments in the call that starts at the opening parenthesis in ARGS,
+ * or NULL if there is none. A comma inside a nested call or a cast, or
+ * inside a string or character constant, does not count. */
+static const char *first_top_level_comma(const char *args) {
 	int depth = 0, quote = 0;
 	const char *p;
 
@@ -1205,10 +1295,14 @@ static bool has_top_level_comma(const char *args) {
 		} else if (*p == ')') {
 			--depth;
 		} else if (*p == ',' && depth == 1) {
-			return true;
+			return p;
 		}
 	}
-	return false;
+	return NULL;
+}
+
+static bool has_top_level_comma(const char *args) {
+	return first_top_level_comma(args) != NULL;
 }
 
 void legacy_call(char *txt) {
@@ -1229,20 +1323,20 @@ void legacy_call(char *txt) {
 		if (strncmp(txt, map[i].name, n) != 0 || txt[n] != '(')
 			continue;
 		if (strcmp(map[i].name, "yyunput") == 0 && has_top_level_comma(txt + n)) {
-			add_action(txt);
+			add_action_escaped(txt);
 		} else if (strcmp(map[i].name, "yyinput") == 0 && ctrl.C_plus_plus) {
-			add_action(txt);	/* the C++ member keeps its name */
+			add_action_escaped(txt);	/* the C++ member keeps its name */
 		} else if (strcmp(map[i].name, "yyecho") == 0 ||
 			   strcmp(map[i].name, "yystart") == 0) {
 			/* object-like in 2.6.4: ECHO and YY_START take no () */
 			add_action(map[i].with);
 		} else {
 			add_action(map[i].with);
-			add_action(txt + n);
+			add_action_escaped(txt + n);
 		}
 		return;
 	}
-	add_action(txt);
+	add_action_escaped(txt);
 }
 
 void context_call(char *txt) {
@@ -1250,7 +1344,7 @@ void context_call(char *txt) {
 
 	/* if there's no such property, simply pass through */
 	if (context_arg == NULL) {
-		add_action(txt);
+		add_action_escaped(txt);
 	} else {
 		char *buf;
 
@@ -1258,7 +1352,7 @@ void context_call(char *txt) {
 		assert(txt[strlen(txt)-1] == ')');
 		buf = xstrdup(txt);
 		buf[strlen(buf)-1] = '\0';	/* remove trailing ) */
-		add_action(buf);
+		add_action_escaped(buf);
 		if (txt[strlen(buf)-1] != '(') {
 			add_action(", ");
 		}
@@ -1266,6 +1360,35 @@ void context_call(char *txt) {
 		add_action(")");
 		free(buf);
 	}
+}
+
+/* add_action_escaped - append TXT to the m4-quoted action
+ *
+ * TXT comes from whole_call(), which reads past the rules that escape the
+ * m4 quote delimiters, so escape them here. */
+static void add_action_escaped(const char *txt) {
+	while (*txt != '\0') {
+		if (strncmp(txt, M4QSTART, 2) == 0) {
+			add_action(ESCAPED_QSTART);
+			txt += 2;
+		} else if (strncmp(txt, M4QEND, 2) == 0) {
+			add_action(ESCAPED_QEND);
+			txt += 2;
+		} else {
+			char c[2] = { *txt++, '\0' };
+
+			add_action(c);
+		}
+	}
+}
+
+/* add_action_quoted - append TXT, which is not yet inside an m4 quote */
+static void add_action_quoted(const char *txt) {
+	if (*txt == '\0')
+		return;
+	add_action(M4QSTART);
+	add_action_escaped(txt);
+	add_action(M4QEND);
 }
 
 /* whole_call - the text of a call in an action, up to its closing
@@ -1283,7 +1406,8 @@ static char *whole_call(const char *head) {
 	int depth = 1, quote = 0, c;
 
 	if (buf == NULL)
-		flexfatal(_("memory allocation failed in whole_call()"));
+		lerr_fatal(_("memory allocation failed in %s()"),
+			"whole_call");
 	memcpy(buf, head, len + 1);
 	if (len > 0 && head[len - 1] == ')')
 		return buf;
@@ -1303,7 +1427,8 @@ static char *whole_call(const char *head) {
 			cap *= 2;
 			buf = realloc(buf, cap);
 			if (buf == NULL)
-				flexfatal(_("memory allocation failed in whole_call()"));
+				lerr_fatal(_("memory allocation failed in %s()"),
+					"whole_call");
 		}
 		buf[len++] = (char) c;
 		buf[len] = '\0';
@@ -1318,7 +1443,8 @@ static char *whole_call(const char *head) {
 						cap *= 2;
 						buf = realloc(buf, cap);
 						if (buf == NULL)
-							flexfatal(_("memory allocation failed in whole_call()"));
+							lerr_fatal(_("memory allocation failed in %s()"),
+								"whole_call");
 					}
 					buf[len++] = (char) next;
 					buf[len] = '\0';

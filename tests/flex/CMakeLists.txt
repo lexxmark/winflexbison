@@ -1,4 +1,4 @@
-# Flex test suite, adapted from upstream flex 2.7.17's tests/ and kept
+# Flex test suite, adapted from upstream flex 2.7.27's tests/ and kept
 # version-matched with the vendored flex under flex/src. See
 # docs/specs/03-test-adoption/spec.md.
 #
@@ -219,6 +219,29 @@ set(FLEX_C_TESTS
     declared_yyunput
     noyyread
     noyyread_r
+    yyterminate
+    yyterminate_c99
+    noyypanic
+    noyypanic_reentrant
+    restart_null
+    restart_null_r
+    restart_null_c99
+    restart_empty_string
+    restart_empty_string_c99
+    restart_string_reject
+    restart_string_reject_c99
+    realloc_failure
+    realloc_failure_c99
+    buffer_size
+    buffer_size_r
+    buffer_size_c99
+    yyinput_eof
+    yyinput_eof_r
+    yyinput_eof_c99
+    bufsize_const_c99
+    start_stack_top
+    start_stack_top_c99
+    start_stack_top_reentrant
     buf_size_section1
     fatal_error_name
     user_yy_functions
@@ -256,7 +279,12 @@ set(FLEX_C_TESTS
     tables_verify_bad
     user_input_r
     yyextra_nr
-    yyextra_c99)
+    yyextra_c99
+    yyextra_value_r
+    yyextra_value_c99
+    yyreject_implicit_nr
+    yyreject_implicit_r
+    yyreject_implicit_c99)
 
 foreach(name ${FLEX_C_TESTS})
     set(labels "")
@@ -320,7 +348,8 @@ wfb_add_flex_test(lineno_generated SCANNERS "${lineno_out}")
 # C++. Most carry their own main() in section 3.
 foreach(name
         cxx_yyunput_member cxx_yydecl_yyclass cxx_nodefault cxx_yy_input
-        noyyread_cxx cxx_basic
+        noyyread_cxx yyterminate_cxx noyypanic_cxx buffer_size_cxx
+        cxx_yyinput_eof start_stack_top_cxx cxx_basic
         cxx_buffer_stack cxx_buffer_typedef_legacy cxx_legacy_members
         cxx_reject cxx_restart)
     wfb_add_flex_test(${name} SCANNERS ${name}.ll)
@@ -460,8 +489,10 @@ endforeach()
 # its output or its error messages. They need sh, so they run under MSYS2, and
 # only when its bash is found (AppVeyor's and GitHub's Windows images both
 # have it). Upstream's other script tests are left out: fallthrough.ft,
-# bufsiz.bs, flexlexer_header.hdr, prefix_odr.odr and names_compat.nc check
-# what gcc or clang make of the generated code, with gcc-style flags.
+# bufsiz.bs, flexlexer_header.hdr, prefix_odr.odr, names_compat.nc,
+# line_filename.lf and yywrap_declaration.ywd check what gcc or clang make of
+# the generated code, with gcc-style flags. (line_filename.lf also needs file
+# names with quotes and newlines in them, which Windows does not allow.)
 option(WFB_FLEX_SCRIPT_TESTS "Run upstream flex's shell-script tests under MSYS2 when found" ON)
 if(WFB_FLEX_SCRIPT_TESTS)
     find_program(WFB_MSYS2_BASH_FOR_FLEX bash
@@ -471,7 +502,9 @@ endif()
 if(WFB_FLEX_SCRIPT_TESTS AND WFB_MSYS2_BASH_FOR_FLEX)
     foreach(script
             options.cn skel_option.skel m4_injection.inj header_file_error.hfe
-            quoted_nul.nul line_placement.lp define_option.def call_arguments.ca)
+            quoted_nul.nul line_placement.lp define_option.def call_arguments.ca
+            option_value.ov outfile_delete.od recursive_definition.rd
+            repeat_count_overflow.rco)
         string(REPLACE "." "_" name "${script}")
         set(dir "${CMAKE_CURRENT_BINARY_DIR}/script_${name}")
         file(MAKE_DIRECTORY "${dir}")
@@ -626,4 +659,4 @@ wfb_add_flex_test(cxx_noyywrap_header
 # Not adopted (documented in spec 03):
 #   pthread.pthread — needs a POSIX pthreads library.
 #   fallthrough.ft, bufsiz.bs, flexlexer_header.hdr, prefix_odr.odr,
-#   names_compat.nc — see the script tests above.
+#   names_compat.nc, line_filename.lf, yywrap_declaration.ywd — see the script tests above.

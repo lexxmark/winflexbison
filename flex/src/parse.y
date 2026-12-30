@@ -80,6 +80,9 @@ static int ccldot, cclany;
 int previous_continued_action;	/* whether the previous rule's action was '|' */
 static bool eof_rule_pending;	/* an <<EOF>> rule still needs its directive and quote */
 
+static void option_needs_value(const char *name, int line);
+static void check_option_range(const char *name, int max, int line);
+
 #define format_warn3(fmt, a1, a2) \
 	do{ \
         char fw3_msg[MAXLINE];\
@@ -225,7 +228,8 @@ option		:  TOK_OUTFILE '=' NAME
 			  free(env.headerfilename);
 			  env.headerfilename = xstrdup(nmstr); }
 		|  TOK_YYLMAX '=' TOK_NUMERIC
-			{ ctrl.yylmax = nmval; }
+			{ check_option_range("yylmax", INT_MAX, $1);
+			  ctrl.yylmax = nmval; }
 		|  TOK_YYDECL '=' NAME
 			{ reject_brackets_in_option_value("yydecl", nmstr);
 			  free(ctrl.yydecl);
@@ -239,7 +243,9 @@ option		:  TOK_OUTFILE '=' NAME
 			  free(ctrl.postaction);
 			  ctrl.postaction = xstrdup(nmstr); }
 		|  TOK_BUFSIZE '=' TOK_NUMERIC
-			{ ctrl.bufsize = nmval; }
+			/* The scanner adds 2 to the size of a buffer. */
+			{ check_option_range("bufsize", INT_MAX - 2, $1);
+			  ctrl.bufsize = nmval; }
 		|  TOK_EMIT '=' NAME
 			{ free(ctrl.emit); ctrl.emit = xstrdup(nmstr); backend_by_name(ctrl.emit); }
 		|  TOK_USERINIT '=' NAME
@@ -254,6 +260,43 @@ option		:  TOK_OUTFILE '=' NAME
 			{ tablesext = true;
 			  free(tablesfilename);
 			  tablesfilename = xstrdup(nmstr); }
+
+		/* The options above take a value.  Name the option when
+		 * the value is missing, rather than leaving it to the
+		 * "unknown error" of sect1.  The scanner puts the line of
+		 * the option in its token's value, since the parser has
+		 * read the next token, maybe on a later line, by now.
+		 */
+		|  TOK_OUTFILE		{ option_needs_value("outfile", $1); }
+		|  TOK_EXTRA_TYPE	{ option_needs_value("extra-type", $1); }
+		|  TOK_PREFIX		{ option_needs_value("prefix", $1); }
+		|  TOK_YYCLASS		{ option_needs_value("yyclass", $1); }
+		|  TOK_HEADER_FILE	{ option_needs_value("header-file", $1); }
+		|  TOK_YYLMAX		{ option_needs_value("yylmax", $1); }
+		|  TOK_YYDECL		{ option_needs_value("yydecl", $1); }
+		|  TOK_PREACTION	{ option_needs_value("pre-action", $1); }
+		|  TOK_POSTACTION	{ option_needs_value("post-action", $1); }
+		|  TOK_BUFSIZE		{ option_needs_value("bufsize", $1); }
+		|  TOK_EMIT		{ option_needs_value("emit", $1); }
+		|  TOK_USERINIT		{ option_needs_value("user-init", $1); }
+		|  TOK_YYTERMINATE	{ option_needs_value("yyterminate", $1); }
+		|  TOK_TABLES_FILE	{ option_needs_value("tables-file", $1); }
+
+		/* The same, with the "=" but nothing after it. */
+		|  TOK_OUTFILE '='	{ option_needs_value("outfile", $1); }
+		|  TOK_EXTRA_TYPE '='	{ option_needs_value("extra-type", $1); }
+		|  TOK_PREFIX '='	{ option_needs_value("prefix", $1); }
+		|  TOK_YYCLASS '='	{ option_needs_value("yyclass", $1); }
+		|  TOK_HEADER_FILE '='	{ option_needs_value("header-file", $1); }
+		|  TOK_YYLMAX '='	{ option_needs_value("yylmax", $1); }
+		|  TOK_YYDECL '='	{ option_needs_value("yydecl", $1); }
+		|  TOK_PREACTION '='	{ option_needs_value("pre-action", $1); }
+		|  TOK_POSTACTION '='	{ option_needs_value("post-action", $1); }
+		|  TOK_BUFSIZE '='	{ option_needs_value("bufsize", $1); }
+		|  TOK_EMIT '='	{ option_needs_value("emit", $1); }
+		|  TOK_USERINIT '='	{ option_needs_value("user-init", $1); }
+		|  TOK_YYTERMINATE '='	{ option_needs_value("yyterminate", $1); }
+		|  TOK_TABLES_FILE '='	{ option_needs_value("tables-file", $1); }
 		;
 
 sect2		:  sect2 scon initforrule flexrule '\n'
@@ -1089,6 +1132,42 @@ void format_synerr( const char *msg, const char arg[] )
 
 	(void) snprintf( errmsg, sizeof(errmsg), msg, arg );
 	synerr( errmsg );
+	}
+
+
+/* option_needs_value - report a %option given without its value */
+
+static void option_needs_value( const char *name, int line )
+	{
+	char errmsg[MAXLINE];
+	char option[64];
+
+	(void) snprintf( option, sizeof(option), "%%option %s", name );
+	(void) snprintf( errmsg, sizeof(errmsg),
+		/* TRANSLATORS: %s is a %option directive, such as "%option prefix". */
+			 _("%s needs a value"), option );
+	syntaxerror = true;
+	line_pinpoint( errmsg, line );
+	}
+
+
+/* check_option_range - report a %option number that is out of range */
+
+static void check_option_range( const char *name, int max, int line )
+	{
+	char errmsg[MAXLINE];
+	char option[64];
+
+	if ( nmval >= 1 && nmval <= max )
+		return;
+
+	(void) snprintf( option, sizeof(option), "%%option %s", name );
+	(void) snprintf( errmsg, sizeof(errmsg),
+		/* TRANSLATORS: %s is a %option directive, such as "%option bufsize".
+		   %d is the largest value it accepts. */
+			 _("%s must be from 1 to %d"), option, max );
+	syntaxerror = true;
+	line_pinpoint( errmsg, line );
 	}
 
 

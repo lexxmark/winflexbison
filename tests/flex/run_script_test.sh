@@ -18,4 +18,8 @@ flex=$(cygpath -u "$2")
 t=$(cygpath -m /tmp)
 export TMP="$t" TEMP="$t" TMPDIR="$t"
 
+# By default MSYS2's `ln -s` makes a copy. Ask for its own symlinks, which need
+# no privilege, or outfile_delete.od says win_flex removed a link that never was.
+export MSYS="winsymlinks:sys"
+
 exec sh "$script" "$flex"

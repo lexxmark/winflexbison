@@ -856,6 +856,9 @@ extern void dataend(const char *);
 /* Flush generated data statements. */
 extern void dataflush(void);
 
+/* Copy a file name, escaped for a C string literal. */
+extern void escape_filename(char *dst, size_t dstsz, const char *src);
+
 /* Report an error message and terminate. */
 extern void flexerror(const char *);
 
@@ -1052,6 +1055,7 @@ extern int ccllookup(char[]);
 
 extern void ndinstal(const char *, char[]);	/* install a name definition */
 extern char *ndlookup(const char *);	/* lookup a name definition */
+extern int ndrecursive(const char *);	/* does a definition refer to itself? */
 
 /* Increase maximum number of SC's. */
 extern void scextend(void);

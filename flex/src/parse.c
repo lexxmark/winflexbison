@@ -116,6 +116,9 @@ static int ccldot, cclany;
 int previous_continued_action;	/* whether the previous rule's action was '|' */
 static bool eof_rule_pending;	/* an <<EOF>> rule still needs its directive and quote */
 
+static void option_needs_value(const char *name, int line);
+static void check_option_range(const char *name, int max, int line);
+
 #define format_warn3(fmt, a1, a2) \
 	do{ \
         char fw3_msg[MAXLINE];\
@@ -153,7 +156,7 @@ static bool eof_rule_pending;	/* an <<EOF>> rule still needs its directive and q
 #define YYSTYPE int
 
 
-#line 157 "parse.c"
+#line 160 "parse.c"
 
 # ifndef YY_CAST
 #  ifdef __cplusplus
@@ -772,7 +775,7 @@ union yyalloc
 /* YYNNTS -- Number of nonterminals.  */
 #define YYNNTS  27
 /* YYNRULES -- Number of rules.  */
-#define YYNRULES  105
+#define YYNRULES  133
 /* YYNSTATES -- Number of states.  */
 #define YYNSTATES  164
 
@@ -829,17 +832,20 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] =
 {
-       0,   122,   122,   155,   162,   163,   164,   165,   169,   177,
-     180,   184,   187,   190,   197,   200,   201,   204,   211,   215,
-     219,   223,   227,   229,   233,   237,   241,   243,   245,   249,
-     253,   259,   281,   283,   287,   299,   336,   360,   384,   389,
-     392,   395,   413,   416,   418,   420,   424,   447,   504,   511,
-     555,   573,   579,   584,   611,   619,   622,   656,   670,   692,
-     699,   705,   711,   741,   755,   774,   808,   826,   836,   839,
-     842,   857,   858,   859,   864,   866,   873,   933,   951,   959,
-     967,   968,   969,   970,   971,   972,   973,   978,   979,   980,
-     981,   982,   988,   989,   990,   991,   992,   993,   994,   995,
-     996,   997,   998,  1004,  1012,  1028
+       0,   125,   125,   158,   165,   166,   167,   168,   172,   180,
+     183,   187,   190,   193,   200,   203,   204,   207,   214,   218,
+     222,   226,   230,   233,   237,   241,   245,   249,   251,   255,
+     259,   270,   271,   272,   273,   274,   275,   276,   277,   278,
+     279,   280,   281,   282,   283,   286,   287,   288,   289,   290,
+     291,   292,   293,   294,   295,   296,   297,   298,   299,   302,
+     324,   326,   330,   342,   379,   403,   427,   432,   435,   438,
+     456,   459,   461,   463,   467,   490,   547,   554,   598,   616,
+     622,   627,   654,   662,   665,   699,   713,   735,   742,   748,
+     754,   784,   798,   817,   851,   869,   879,   882,   885,   900,
+     901,   902,   907,   909,   916,   976,   994,  1002,  1010,  1011,
+    1012,  1013,  1014,  1015,  1016,  1021,  1022,  1023,  1024,  1025,
+    1031,  1032,  1033,  1034,  1035,  1036,  1037,  1038,  1039,  1040,
+    1041,  1047,  1055,  1071
 };
 #endif
 
@@ -889,7 +895,7 @@ yysymbol_name (yysymbol_kind_t yysymbol)
 #define yypact_value_is_default(Yyn) \
   ((Yyn) == YYPACT_NINF)
 
-#define YYTABLE_NINF (-35)
+#define YYTABLE_NINF (-63)
 
 #define yytable_value_is_error(Yyn) \
   0
@@ -920,25 +926,25 @@ static const yytype_int16 yypact[] =
 /* YYDEFACT[STATE-NUM] -- Default reduction number in state STATE-NUM.
    Performed when YYTABLE does not specify something else to do.  Zero
    means the default is an error.  */
-static const yytype_int8 yydefact[] =
+static const yytype_uint8 yydefact[] =
 {
        3,     0,     0,     1,     7,     0,     8,     9,    10,    16,
-      33,     0,     5,    14,    42,    13,    12,     4,     0,     0,
-       0,     0,     0,     0,     0,     0,     0,     0,     0,     0,
-       0,     0,    15,    39,     2,    34,    11,     0,     0,     0,
-       0,     0,     0,     0,     0,     0,     0,     0,     0,     0,
-       0,     0,     0,    33,     0,    17,    19,    20,    21,    18,
-      30,    22,    23,    24,    25,    28,    27,    26,    29,    41,
-      45,    46,     0,    44,    42,    38,    70,    67,    37,     0,
-      65,   105,     0,    79,     0,    36,    50,     0,    52,    55,
-      66,    73,    40,     0,    32,    35,     0,     0,    79,     0,
-      31,    49,     0,    53,    47,     0,    54,     0,    59,    60,
-      61,     0,     0,    43,   104,    68,    69,     0,    77,    80,
-      81,    82,    83,    84,    85,    86,    87,    88,    89,    91,
-      90,    92,    93,    94,    95,    96,    97,   102,    98,    99,
-     100,   103,   101,    74,    78,    51,    48,     0,     0,    71,
-      72,    75,     0,    58,     0,    64,     0,    76,     0,    57,
-       0,    63,    56,    62
+      61,     0,     5,    14,    70,    13,    12,     4,    31,    33,
+      34,    35,    32,    44,    36,    37,    38,    39,    42,    41,
+      40,    43,    15,    67,     2,    62,    11,    45,    47,    48,
+      49,    46,    58,    50,    51,    52,    53,    56,    55,    54,
+      57,     0,     0,    61,     0,    17,    19,    20,    21,    18,
+      30,    22,    23,    24,    25,    28,    27,    26,    29,    69,
+      73,    74,     0,    72,    70,    66,    98,    95,    65,     0,
+      93,   133,     0,   107,     0,    64,    78,     0,    80,    83,
+      94,   101,    68,     0,    60,    63,     0,     0,   107,     0,
+      59,    77,     0,    81,    75,     0,    82,     0,    87,    88,
+      89,     0,     0,    71,   132,    96,    97,     0,   105,   108,
+     109,   110,   111,   112,   113,   114,   115,   116,   117,   119,
+     118,   120,   121,   122,   123,   124,   125,   130,   126,   127,
+     128,   131,   129,   102,   106,    79,    76,     0,     0,    99,
+     100,   103,     0,    86,     0,    92,     0,   104,     0,    85,
+       0,    91,    84,    90
 };
 
 /* YYPGOTO[NTERM-NUM].  */
@@ -962,7 +968,7 @@ static const yytype_uint8 yydefgoto[] =
    number is the opposite.  If YYTABLE_NINF, syntax error.  */
 static const yytype_int16 yytable[] =
 {
-      75,   106,    76,   118,   114,   -34,   158,   107,    77,    78,
+      75,   106,    76,   118,   114,   -62,   158,   107,    77,    78,
      160,    92,   153,    93,     4,     3,   108,   155,    -6,    -6,
       -6,   109,   110,   154,    -6,    36,   156,   119,   120,   121,
      122,   123,   124,   125,   126,   127,   128,   129,   130,   131,
@@ -1037,14 +1043,17 @@ static const yytype_int8 yyr1[] =
        0,    78,    79,    80,    81,    81,    81,    81,    82,    83,
       83,    84,    84,    84,    85,    86,    86,    87,    87,    87,
       87,    87,    87,    87,    87,    87,    87,    87,    87,    87,
-      87,    88,    88,    88,    89,    90,    90,    90,    90,    91,
-      92,    92,    92,    93,    93,    93,    94,    95,    95,    95,
-      95,    96,    96,    97,    98,    98,    98,    98,    98,    99,
-      99,    99,    99,    99,    99,    99,    99,    99,    99,    99,
-      99,   100,   100,   100,   101,   101,   102,   102,   102,   102,
+      87,    87,    87,    87,    87,    87,    87,    87,    87,    87,
+      87,    87,    87,    87,    87,    87,    87,    87,    87,    87,
+      87,    87,    87,    87,    87,    87,    87,    87,    87,    88,
+      88,    88,    89,    90,    90,    90,    90,    91,    92,    92,
+      92,    93,    93,    93,    94,    95,    95,    95,    95,    96,
+      96,    97,    98,    98,    98,    98,    98,    99,    99,    99,
+      99,    99,    99,    99,    99,    99,    99,    99,    99,   100,
+     100,   100,   101,   101,   102,   102,   102,   102,   103,   103,
      103,   103,   103,   103,   103,   103,   103,   103,   103,   103,
      103,   103,   103,   103,   103,   103,   103,   103,   103,   103,
-     103,   103,   103,   103,   104,   104
+     103,   103,   104,   104
 };
 
 /* YYR2[RULE-NUM] -- Number of symbols on the right-hand side of rule RULE-NUM.  */
@@ -1053,14 +1062,17 @@ static const yytype_int8 yyr2[] =
        0,     2,     5,     0,     3,     2,     0,     1,     1,     1,
        1,     2,     1,     1,     2,     2,     0,     3,     3,     3,
        3,     3,     3,     3,     3,     3,     3,     3,     3,     3,
-       3,     5,     5,     0,     0,     2,     1,     1,     1,     0,
-       4,     3,     0,     3,     1,     1,     1,     2,     3,     2,
-       1,     3,     1,     2,     2,     1,     6,     5,     4,     2,
-       2,     2,     6,     5,     4,     1,     1,     1,     3,     3,
-       1,     3,     3,     1,     3,     4,     4,     2,     2,     0,
+       3,     1,     1,     1,     1,     1,     1,     1,     1,     1,
+       1,     1,     1,     1,     1,     2,     2,     2,     2,     2,
+       2,     2,     2,     2,     2,     2,     2,     2,     2,     5,
+       5,     0,     0,     2,     1,     1,     1,     0,     4,     3,
+       0,     3,     1,     1,     1,     2,     3,     2,     1,     3,
+       1,     2,     2,     1,     6,     5,     4,     2,     2,     2,
+       6,     5,     4,     1,     1,     1,     3,     3,     1,     3,
+       3,     1,     3,     4,     4,     2,     2,     0,     1,     1,
        1,     1,     1,     1,     1,     1,     1,     1,     1,     1,
        1,     1,     1,     1,     1,     1,     1,     1,     1,     1,
-       1,     1,     1,     1,     2,     0
+       1,     1,     2,     0
 };
 
 
@@ -1524,7 +1536,7 @@ yyreduce:
   switch (yyn)
     {
   case 2: /* goal: initlex sect1 sect1end sect2 initforrule  */
-#line 123 "parse.y"
+#line 126 "parse.y"
                         { /* add default rule */
 			int def_rule;
 
@@ -1554,176 +1566,346 @@ yyreduce:
 
 			add_action( "\n\tM4_HOOK_STATE_CASE_BREAK\n" );
 			}
-#line 1558 "parse.c"
+#line 1570 "parse.c"
     break;
 
   case 3: /* initlex: %empty  */
-#line 155 "parse.y"
+#line 158 "parse.y"
                         { /* initialize for processing rules */
 
 			/* Create default DFA start condition. */
 			scinstal( "INITIAL", false );
 			}
-#line 1568 "parse.c"
+#line 1580 "parse.c"
     break;
 
   case 7: /* sect1: error  */
-#line 166 "parse.y"
+#line 169 "parse.y"
                         { synerr( _("unknown error processing section 1") ); }
-#line 1574 "parse.c"
+#line 1586 "parse.c"
     break;
 
   case 8: /* sect1end: SECTEND  */
-#line 170 "parse.y"
+#line 173 "parse.y"
                         {
 			check_options();
 			scon_stk = allocate_integer_array( lastsc + 1 );
 			scon_stk_ptr = 0;
 			}
-#line 1584 "parse.c"
-    break;
-
-  case 9: /* startconddecl: SCDECL  */
-#line 178 "parse.y"
-                        { sc_is_exclusive = false; }
-#line 1590 "parse.c"
-    break;
-
-  case 10: /* startconddecl: XSCDECL  */
-#line 181 "parse.y"
-                        { sc_is_exclusive = true; }
 #line 1596 "parse.c"
     break;
 
-  case 11: /* namelist1: namelist1 NAME  */
-#line 185 "parse.y"
-                        { scinstal( nmstr, sc_is_exclusive ); }
+  case 9: /* startconddecl: SCDECL  */
+#line 181 "parse.y"
+                        { sc_is_exclusive = false; }
 #line 1602 "parse.c"
     break;
 
-  case 12: /* namelist1: NAME  */
-#line 188 "parse.y"
-                        { scinstal( nmstr, sc_is_exclusive ); }
+  case 10: /* startconddecl: XSCDECL  */
+#line 184 "parse.y"
+                        { sc_is_exclusive = true; }
 #line 1608 "parse.c"
     break;
 
-  case 13: /* namelist1: error  */
-#line 194 "parse.y"
-                        { synerr( _("bad start condition list") ); }
+  case 11: /* namelist1: namelist1 NAME  */
+#line 188 "parse.y"
+                        { scinstal( nmstr, sc_is_exclusive ); }
 #line 1614 "parse.c"
     break;
 
+  case 12: /* namelist1: NAME  */
+#line 191 "parse.y"
+                        { scinstal( nmstr, sc_is_exclusive ); }
+#line 1620 "parse.c"
+    break;
+
+  case 13: /* namelist1: error  */
+#line 197 "parse.y"
+                        { synerr( _("bad start condition list") ); }
+#line 1626 "parse.c"
+    break;
+
   case 17: /* option: TOK_OUTFILE '=' NAME  */
-#line 205 "parse.y"
+#line 208 "parse.y"
                         {
 			reject_brackets_in_option_value("outfile", nmstr);
 			free(env.outfilename);
 			env.outfilename = xstrdup(nmstr);
 			env.did_outfilename = 1;
 			}
-#line 1625 "parse.c"
+#line 1637 "parse.c"
     break;
 
   case 18: /* option: TOK_EXTRA_TYPE '=' NAME  */
-#line 212 "parse.y"
+#line 215 "parse.y"
                         { reject_brackets_in_option_value("extra-type", nmstr);
 			  free(extra_type);
 			  extra_type = xstrdup(nmstr); }
-#line 1633 "parse.c"
+#line 1645 "parse.c"
     break;
 
   case 19: /* option: TOK_PREFIX '=' NAME  */
-#line 216 "parse.y"
+#line 219 "parse.y"
                         { reject_brackets_in_option_value("prefix", nmstr);
 			  free(ctrl.prefix);
 			  ctrl.prefix = xstrdup(nmstr); }
-#line 1641 "parse.c"
+#line 1653 "parse.c"
     break;
 
   case 20: /* option: TOK_YYCLASS '=' NAME  */
-#line 220 "parse.y"
+#line 223 "parse.y"
                         { reject_brackets_in_option_value("yyclass", nmstr);
 			  free(ctrl.yyclass);
 			  ctrl.yyclass = xstrdup(nmstr); }
-#line 1649 "parse.c"
+#line 1661 "parse.c"
     break;
 
   case 21: /* option: TOK_HEADER_FILE '=' NAME  */
-#line 224 "parse.y"
+#line 227 "parse.y"
                         { reject_brackets_in_option_value("header-file", nmstr);
 			  free(env.headerfilename);
 			  env.headerfilename = xstrdup(nmstr); }
-#line 1657 "parse.c"
+#line 1669 "parse.c"
     break;
 
   case 22: /* option: TOK_YYLMAX '=' TOK_NUMERIC  */
-#line 228 "parse.y"
-                        { ctrl.yylmax = nmval; }
-#line 1663 "parse.c"
+#line 231 "parse.y"
+                        { check_option_range("yylmax", INT_MAX, yyvsp[-2]);
+			  ctrl.yylmax = nmval; }
+#line 1676 "parse.c"
     break;
 
   case 23: /* option: TOK_YYDECL '=' NAME  */
-#line 230 "parse.y"
+#line 234 "parse.y"
                         { reject_brackets_in_option_value("yydecl", nmstr);
 			  free(ctrl.yydecl);
 			  ctrl.yydecl = xstrdup(nmstr); }
-#line 1671 "parse.c"
+#line 1684 "parse.c"
     break;
 
   case 24: /* option: TOK_PREACTION '=' NAME  */
-#line 234 "parse.y"
+#line 238 "parse.y"
                         { reject_brackets_in_option_value("pre-action", nmstr);
 			  free(ctrl.preaction);
 			  ctrl.preaction = xstrdup(nmstr); }
-#line 1679 "parse.c"
+#line 1692 "parse.c"
     break;
 
   case 25: /* option: TOK_POSTACTION '=' NAME  */
-#line 238 "parse.y"
+#line 242 "parse.y"
                         { reject_brackets_in_option_value("post-action", nmstr);
 			  free(ctrl.postaction);
 			  ctrl.postaction = xstrdup(nmstr); }
-#line 1687 "parse.c"
+#line 1700 "parse.c"
     break;
 
   case 26: /* option: TOK_BUFSIZE '=' TOK_NUMERIC  */
-#line 242 "parse.y"
-                        { ctrl.bufsize = nmval; }
-#line 1693 "parse.c"
-    break;
-
-  case 27: /* option: TOK_EMIT '=' NAME  */
-#line 244 "parse.y"
-                        { free(ctrl.emit); ctrl.emit = xstrdup(nmstr); backend_by_name(ctrl.emit); }
-#line 1699 "parse.c"
-    break;
-
-  case 28: /* option: TOK_USERINIT '=' NAME  */
-#line 246 "parse.y"
-                        { reject_brackets_in_option_value("user-init", nmstr);
-			  free(ctrl.userinit);
-			  ctrl.userinit = xstrdup(nmstr); }
+#line 247 "parse.y"
+                        { check_option_range("bufsize", INT_MAX - 2, yyvsp[-2]);
+			  ctrl.bufsize = nmval; }
 #line 1707 "parse.c"
     break;
 
-  case 29: /* option: TOK_YYTERMINATE '=' NAME  */
+  case 27: /* option: TOK_EMIT '=' NAME  */
 #line 250 "parse.y"
+                        { free(ctrl.emit); ctrl.emit = xstrdup(nmstr); backend_by_name(ctrl.emit); }
+#line 1713 "parse.c"
+    break;
+
+  case 28: /* option: TOK_USERINIT '=' NAME  */
+#line 252 "parse.y"
+                        { reject_brackets_in_option_value("user-init", nmstr);
+			  free(ctrl.userinit);
+			  ctrl.userinit = xstrdup(nmstr); }
+#line 1721 "parse.c"
+    break;
+
+  case 29: /* option: TOK_YYTERMINATE '=' NAME  */
+#line 256 "parse.y"
                         { reject_brackets_in_option_value("yyterminate", nmstr);
 			  free(ctrl.yyterminate);
 			  ctrl.yyterminate = xstrdup(nmstr); }
-#line 1715 "parse.c"
+#line 1729 "parse.c"
     break;
 
   case 30: /* option: TOK_TABLES_FILE '=' NAME  */
-#line 254 "parse.y"
+#line 260 "parse.y"
                         { tablesext = true;
 			  free(tablesfilename);
 			  tablesfilename = xstrdup(nmstr); }
-#line 1723 "parse.c"
+#line 1737 "parse.c"
     break;
 
-  case 31: /* sect2: sect2 scon initforrule flexrule '\n'  */
-#line 260 "parse.y"
+  case 31: /* option: TOK_OUTFILE  */
+#line 270 "parse.y"
+                                        { option_needs_value("outfile", yyvsp[0]); }
+#line 1743 "parse.c"
+    break;
+
+  case 32: /* option: TOK_EXTRA_TYPE  */
+#line 271 "parse.y"
+                                        { option_needs_value("extra-type", yyvsp[0]); }
+#line 1749 "parse.c"
+    break;
+
+  case 33: /* option: TOK_PREFIX  */
+#line 272 "parse.y"
+                                        { option_needs_value("prefix", yyvsp[0]); }
+#line 1755 "parse.c"
+    break;
+
+  case 34: /* option: TOK_YYCLASS  */
+#line 273 "parse.y"
+                                        { option_needs_value("yyclass", yyvsp[0]); }
+#line 1761 "parse.c"
+    break;
+
+  case 35: /* option: TOK_HEADER_FILE  */
+#line 274 "parse.y"
+                                        { option_needs_value("header-file", yyvsp[0]); }
+#line 1767 "parse.c"
+    break;
+
+  case 36: /* option: TOK_YYLMAX  */
+#line 275 "parse.y"
+                                        { option_needs_value("yylmax", yyvsp[0]); }
+#line 1773 "parse.c"
+    break;
+
+  case 37: /* option: TOK_YYDECL  */
+#line 276 "parse.y"
+                                        { option_needs_value("yydecl", yyvsp[0]); }
+#line 1779 "parse.c"
+    break;
+
+  case 38: /* option: TOK_PREACTION  */
+#line 277 "parse.y"
+                                        { option_needs_value("pre-action", yyvsp[0]); }
+#line 1785 "parse.c"
+    break;
+
+  case 39: /* option: TOK_POSTACTION  */
+#line 278 "parse.y"
+                                        { option_needs_value("post-action", yyvsp[0]); }
+#line 1791 "parse.c"
+    break;
+
+  case 40: /* option: TOK_BUFSIZE  */
+#line 279 "parse.y"
+                                        { option_needs_value("bufsize", yyvsp[0]); }
+#line 1797 "parse.c"
+    break;
+
+  case 41: /* option: TOK_EMIT  */
+#line 280 "parse.y"
+                                        { option_needs_value("emit", yyvsp[0]); }
+#line 1803 "parse.c"
+    break;
+
+  case 42: /* option: TOK_USERINIT  */
+#line 281 "parse.y"
+                                        { option_needs_value("user-init", yyvsp[0]); }
+#line 1809 "parse.c"
+    break;
+
+  case 43: /* option: TOK_YYTERMINATE  */
+#line 282 "parse.y"
+                                        { option_needs_value("yyterminate", yyvsp[0]); }
+#line 1815 "parse.c"
+    break;
+
+  case 44: /* option: TOK_TABLES_FILE  */
+#line 283 "parse.y"
+                                        { option_needs_value("tables-file", yyvsp[0]); }
+#line 1821 "parse.c"
+    break;
+
+  case 45: /* option: TOK_OUTFILE '='  */
+#line 286 "parse.y"
+                                        { option_needs_value("outfile", yyvsp[-1]); }
+#line 1827 "parse.c"
+    break;
+
+  case 46: /* option: TOK_EXTRA_TYPE '='  */
+#line 287 "parse.y"
+                                        { option_needs_value("extra-type", yyvsp[-1]); }
+#line 1833 "parse.c"
+    break;
+
+  case 47: /* option: TOK_PREFIX '='  */
+#line 288 "parse.y"
+                                        { option_needs_value("prefix", yyvsp[-1]); }
+#line 1839 "parse.c"
+    break;
+
+  case 48: /* option: TOK_YYCLASS '='  */
+#line 289 "parse.y"
+                                        { option_needs_value("yyclass", yyvsp[-1]); }
+#line 1845 "parse.c"
+    break;
+
+  case 49: /* option: TOK_HEADER_FILE '='  */
+#line 290 "parse.y"
+                                        { option_needs_value("header-file", yyvsp[-1]); }
+#line 1851 "parse.c"
+    break;
+
+  case 50: /* option: TOK_YYLMAX '='  */
+#line 291 "parse.y"
+                                        { option_needs_value("yylmax", yyvsp[-1]); }
+#line 1857 "parse.c"
+    break;
+
+  case 51: /* option: TOK_YYDECL '='  */
+#line 292 "parse.y"
+                                        { option_needs_value("yydecl", yyvsp[-1]); }
+#line 1863 "parse.c"
+    break;
+
+  case 52: /* option: TOK_PREACTION '='  */
+#line 293 "parse.y"
+                                        { option_needs_value("pre-action", yyvsp[-1]); }
+#line 1869 "parse.c"
+    break;
+
+  case 53: /* option: TOK_POSTACTION '='  */
+#line 294 "parse.y"
+                                        { option_needs_value("post-action", yyvsp[-1]); }
+#line 1875 "parse.c"
+    break;
+
+  case 54: /* option: TOK_BUFSIZE '='  */
+#line 295 "parse.y"
+                                        { option_needs_value("bufsize", yyvsp[-1]); }
+#line 1881 "parse.c"
+    break;
+
+  case 55: /* option: TOK_EMIT '='  */
+#line 296 "parse.y"
+                                { option_needs_value("emit", yyvsp[-1]); }
+#line 1887 "parse.c"
+    break;
+
+  case 56: /* option: TOK_USERINIT '='  */
+#line 297 "parse.y"
+                                        { option_needs_value("user-init", yyvsp[-1]); }
+#line 1893 "parse.c"
+    break;
+
+  case 57: /* option: TOK_YYTERMINATE '='  */
+#line 298 "parse.y"
+                                        { option_needs_value("yyterminate", yyvsp[-1]); }
+#line 1899 "parse.c"
+    break;
+
+  case 58: /* option: TOK_TABLES_FILE '='  */
+#line 299 "parse.y"
+                                        { option_needs_value("tables-file", yyvsp[-1]); }
+#line 1905 "parse.c"
+    break;
+
+  case 59: /* sect2: sect2 scon initforrule flexrule '\n'  */
+#line 303 "parse.y"
                         {
 			scon_stk_ptr = yyvsp[-3];
 
@@ -1745,17 +1927,17 @@ yyreduce:
 					}
 				}
 			}
-#line 1749 "parse.c"
+#line 1931 "parse.c"
     break;
 
-  case 32: /* sect2: sect2 scon '{' sect2 '}'  */
-#line 282 "parse.y"
+  case 60: /* sect2: sect2 scon '{' sect2 '}'  */
+#line 325 "parse.y"
                         { scon_stk_ptr = yyvsp[-3]; }
-#line 1755 "parse.c"
+#line 1937 "parse.c"
     break;
 
-  case 34: /* initforrule: %empty  */
-#line 287 "parse.y"
+  case 62: /* initforrule: %empty  */
+#line 330 "parse.y"
                         {
 			/* Initialize for a parse of one rule. */
 			trlcontxt = variable_trail_rule = varlength = false;
@@ -1766,11 +1948,11 @@ yyreduce:
 
 			new_rule();
 			}
-#line 1770 "parse.c"
+#line 1952 "parse.c"
     break;
 
-  case 35: /* flexrule: '^' rule  */
-#line 300 "parse.y"
+  case 63: /* flexrule: '^' rule  */
+#line 343 "parse.y"
                         {
 			pat = yyvsp[0];
 			finish_rule( pat, variable_trail_rule,
@@ -1806,11 +1988,11 @@ yyreduce:
 			"'^'" );
 				}
 			}
-#line 1810 "parse.c"
+#line 1992 "parse.c"
     break;
 
-  case 36: /* flexrule: rule  */
-#line 337 "parse.y"
+  case 64: /* flexrule: rule  */
+#line 380 "parse.y"
                         {
 			pat = yyvsp[0];
 			finish_rule( pat, variable_trail_rule,
@@ -1833,11 +2015,11 @@ yyreduce:
 								pat );
 				}
 			}
-#line 1837 "parse.c"
+#line 2019 "parse.c"
     break;
 
-  case 37: /* flexrule: EOF_OP  */
-#line 361 "parse.y"
+  case 65: /* flexrule: EOF_OP  */
+#line 404 "parse.y"
                         {
 			if ( scon_stk_ptr > 0 )
 				build_eof_action();
@@ -1860,29 +2042,29 @@ yyreduce:
 					build_eof_action();
 				}
 			}
-#line 1864 "parse.c"
+#line 2046 "parse.c"
     break;
 
-  case 38: /* flexrule: error  */
-#line 385 "parse.y"
+  case 66: /* flexrule: error  */
+#line 428 "parse.y"
                         { synerr( _("syntax error: this is not a valid rule") ); }
-#line 1870 "parse.c"
+#line 2052 "parse.c"
     break;
 
-  case 39: /* scon_stk_ptr: %empty  */
-#line 389 "parse.y"
+  case 67: /* scon_stk_ptr: %empty  */
+#line 432 "parse.y"
                         { yyval = scon_stk_ptr; }
-#line 1876 "parse.c"
+#line 2058 "parse.c"
     break;
 
-  case 40: /* scon: '<' scon_stk_ptr namelist2 '>'  */
-#line 393 "parse.y"
+  case 68: /* scon: '<' scon_stk_ptr namelist2 '>'  */
+#line 436 "parse.y"
                         { yyval = yyvsp[-2]; }
-#line 1882 "parse.c"
+#line 2064 "parse.c"
     break;
 
-  case 41: /* scon: '<' '*' '>'  */
-#line 396 "parse.y"
+  case 69: /* scon: '<' '*' '>'  */
+#line 439 "parse.y"
                         {
 			yyval = scon_stk_ptr;
 
@@ -1898,23 +2080,23 @@ yyreduce:
 					scon_stk[++scon_stk_ptr] = i;
 				}
 			}
-#line 1902 "parse.c"
+#line 2084 "parse.c"
     break;
 
-  case 42: /* scon: %empty  */
-#line 413 "parse.y"
+  case 70: /* scon: %empty  */
+#line 456 "parse.y"
                         { yyval = scon_stk_ptr; }
-#line 1908 "parse.c"
+#line 2090 "parse.c"
     break;
 
-  case 45: /* namelist2: error  */
-#line 421 "parse.y"
+  case 73: /* namelist2: error  */
+#line 464 "parse.y"
                         { synerr( _("bad start condition list") ); }
-#line 1914 "parse.c"
+#line 2096 "parse.c"
     break;
 
-  case 46: /* sconname: NAME  */
-#line 425 "parse.y"
+  case 74: /* sconname: NAME  */
+#line 468 "parse.y"
                         {
 			if ( (scnum = sclookup( nmstr )) == 0 )
 				format_pinpoint_message(
@@ -1935,11 +2117,11 @@ yyreduce:
 					scon_stk[++scon_stk_ptr] = scnum;
 				}
 			}
-#line 1939 "parse.c"
+#line 2121 "parse.c"
     break;
 
-  case 47: /* rule: re2 re  */
-#line 448 "parse.y"
+  case 75: /* rule: re2 re  */
+#line 491 "parse.y"
                         {
 			if ( transchar[lastst[yyvsp[0]]] != SYM_EPSILON )
 				/* Provide final transition \now/ so it
@@ -1995,17 +2177,17 @@ yyreduce:
 
 			yyval = link_machines( yyvsp[-1], yyvsp[0] );
 			}
-#line 1999 "parse.c"
+#line 2181 "parse.c"
     break;
 
-  case 48: /* rule: re2 re '$'  */
-#line 509 "parse.y"
+  case 76: /* rule: re2 re '$'  */
+#line 552 "parse.y"
                         { synerr( _("trailing context used twice") ); }
-#line 2005 "parse.c"
+#line 2187 "parse.c"
     break;
 
-  case 49: /* rule: re '$'  */
-#line 512 "parse.y"
+  case 77: /* rule: re '$'  */
+#line 555 "parse.y"
                         {
 			headcnt = 0;
 			trailcnt = 1;
@@ -2048,11 +2230,11 @@ yyreduce:
 			yyval = link_machines( yyvsp[-1],
 				link_machines( eps, mkstate( '\n' ) ) );
 			}
-#line 2052 "parse.c"
+#line 2234 "parse.c"
     break;
 
-  case 50: /* rule: re  */
-#line 556 "parse.y"
+  case 78: /* rule: re  */
+#line 599 "parse.y"
                         {
 			yyval = yyvsp[0];
 
@@ -2067,26 +2249,26 @@ yyreduce:
 					trailcnt = rulelen;
 				}
 			}
-#line 2071 "parse.c"
+#line 2253 "parse.c"
     break;
 
-  case 51: /* re: re '|' series  */
-#line 574 "parse.y"
+  case 79: /* re: re '|' series  */
+#line 617 "parse.y"
                         {
 			varlength = true;
 			yyval = mkor( yyvsp[-2], yyvsp[0] );
 			}
-#line 2080 "parse.c"
+#line 2262 "parse.c"
     break;
 
-  case 52: /* re: series  */
-#line 580 "parse.y"
+  case 80: /* re: series  */
+#line 623 "parse.y"
                         { yyval = yyvsp[0]; }
-#line 2086 "parse.c"
+#line 2268 "parse.c"
     break;
 
-  case 53: /* re2: re '/'  */
-#line 585 "parse.y"
+  case 81: /* re2: re '/'  */
+#line 628 "parse.y"
                         {
 			/* This rule is written separately so the
 			 * reduction will occur before the trailing
@@ -2111,28 +2293,28 @@ yyreduce:
 			current_state_type = STATE_TRAILING_CONTEXT;
 			yyval = yyvsp[-1];
 			}
-#line 2115 "parse.c"
+#line 2297 "parse.c"
     break;
 
-  case 54: /* series: series singleton  */
-#line 612 "parse.y"
+  case 82: /* series: series singleton  */
+#line 655 "parse.y"
                         {
 			/* This is where concatenation of adjacent patterns
 			 * gets done.
 			 */
 			yyval = link_machines( yyvsp[-1], yyvsp[0] );
 			}
-#line 2126 "parse.c"
+#line 2308 "parse.c"
     break;
 
-  case 55: /* series: singleton  */
-#line 620 "parse.y"
+  case 83: /* series: singleton  */
+#line 663 "parse.y"
                         { yyval = yyvsp[0]; }
-#line 2132 "parse.c"
+#line 2314 "parse.c"
     break;
 
-  case 56: /* series: series BEGIN_REPEAT_POSIX NUMBER ',' NUMBER END_REPEAT_POSIX  */
-#line 623 "parse.y"
+  case 84: /* series: series BEGIN_REPEAT_POSIX NUMBER ',' NUMBER END_REPEAT_POSIX  */
+#line 666 "parse.y"
                         {
 			varlength = true;
 
@@ -2165,11 +2347,11 @@ yyreduce:
 					yyval = mkrep( yyvsp[-5], yyvsp[-3], yyvsp[-1] );
 				}
 			}
-#line 2169 "parse.c"
+#line 2351 "parse.c"
     break;
 
-  case 57: /* series: series BEGIN_REPEAT_POSIX NUMBER ',' END_REPEAT_POSIX  */
-#line 657 "parse.y"
+  case 85: /* series: series BEGIN_REPEAT_POSIX NUMBER ',' END_REPEAT_POSIX  */
+#line 700 "parse.y"
                         {
 			varlength = true;
 
@@ -2182,11 +2364,11 @@ yyreduce:
 			else
 				yyval = mkrep( yyvsp[-4], yyvsp[-2], INFINITE_REPEAT );
 			}
-#line 2186 "parse.c"
+#line 2368 "parse.c"
     break;
 
-  case 58: /* series: series BEGIN_REPEAT_POSIX NUMBER END_REPEAT_POSIX  */
-#line 671 "parse.y"
+  case 86: /* series: series BEGIN_REPEAT_POSIX NUMBER END_REPEAT_POSIX  */
+#line 714 "parse.y"
                         {
 			/* The series could be something like "(foo)",
 			 * in which case we have no idea what its length
@@ -2205,39 +2387,39 @@ yyreduce:
 				yyval = link_machines( yyvsp[-3],
 						copysingl( yyvsp[-3], yyvsp[-1] - 1 ) );
 			}
-#line 2209 "parse.c"
+#line 2391 "parse.c"
     break;
 
-  case 59: /* singleton: singleton '*'  */
-#line 693 "parse.y"
+  case 87: /* singleton: singleton '*'  */
+#line 736 "parse.y"
                         {
 			varlength = true;
 
 			yyval = mkclos( yyvsp[-1] );
 			}
-#line 2219 "parse.c"
+#line 2401 "parse.c"
     break;
 
-  case 60: /* singleton: singleton '+'  */
-#line 700 "parse.y"
+  case 88: /* singleton: singleton '+'  */
+#line 743 "parse.y"
                         {
 			varlength = true;
 			yyval = mkposcl( yyvsp[-1] );
 			}
-#line 2228 "parse.c"
+#line 2410 "parse.c"
     break;
 
-  case 61: /* singleton: singleton '?'  */
-#line 706 "parse.y"
+  case 89: /* singleton: singleton '?'  */
+#line 749 "parse.y"
                         {
 			varlength = true;
 			yyval = mkopt( yyvsp[-1] );
 			}
-#line 2237 "parse.c"
+#line 2419 "parse.c"
     break;
 
-  case 62: /* singleton: singleton BEGIN_REPEAT_FLEX NUMBER ',' NUMBER END_REPEAT_FLEX  */
-#line 712 "parse.y"
+  case 90: /* singleton: singleton BEGIN_REPEAT_FLEX NUMBER ',' NUMBER END_REPEAT_FLEX  */
+#line 755 "parse.y"
                         {
 			varlength = true;
 
@@ -2266,11 +2448,11 @@ yyreduce:
 					yyval = mkrep( yyvsp[-5], yyvsp[-3], yyvsp[-1] );
 				}
 			}
-#line 2270 "parse.c"
+#line 2452 "parse.c"
     break;
 
-  case 63: /* singleton: singleton BEGIN_REPEAT_FLEX NUMBER ',' END_REPEAT_FLEX  */
-#line 742 "parse.y"
+  case 91: /* singleton: singleton BEGIN_REPEAT_FLEX NUMBER ',' END_REPEAT_FLEX  */
+#line 785 "parse.y"
                         {
 			varlength = true;
 
@@ -2283,11 +2465,11 @@ yyreduce:
 			else
 				yyval = mkrep( yyvsp[-4], yyvsp[-2], INFINITE_REPEAT );
 			}
-#line 2287 "parse.c"
+#line 2469 "parse.c"
     break;
 
-  case 64: /* singleton: singleton BEGIN_REPEAT_FLEX NUMBER END_REPEAT_FLEX  */
-#line 756 "parse.y"
+  case 92: /* singleton: singleton BEGIN_REPEAT_FLEX NUMBER END_REPEAT_FLEX  */
+#line 799 "parse.y"
                         {
 			/* The singleton could be something like "(foo)",
 			 * in which case we have no idea what its length
@@ -2305,11 +2487,11 @@ yyreduce:
 				yyval = link_machines( yyvsp[-3],
 						copysingl( yyvsp[-3], yyvsp[-1] - 1 ) );
 			}
-#line 2309 "parse.c"
+#line 2491 "parse.c"
     break;
 
-  case 65: /* singleton: '.'  */
-#line 775 "parse.y"
+  case 93: /* singleton: '.'  */
+#line 818 "parse.y"
                         {
 			if ( ! madeany )
 				{
@@ -2342,11 +2524,11 @@ yyreduce:
             else
                 yyval = mkstate( -ccldot );
 			}
-#line 2346 "parse.c"
+#line 2528 "parse.c"
     break;
 
-  case 66: /* singleton: fullccl  */
-#line 809 "parse.y"
+  case 94: /* singleton: fullccl  */
+#line 852 "parse.y"
                         {
 				/* Sort characters for fast searching.
 				 */
@@ -2363,11 +2545,11 @@ yyreduce:
 
 			yyval = mkstate( -yyvsp[0] );
 			}
-#line 2367 "parse.c"
+#line 2549 "parse.c"
     break;
 
-  case 67: /* singleton: PREVCCL  */
-#line 827 "parse.y"
+  case 95: /* singleton: PREVCCL  */
+#line 870 "parse.y"
                         {
 			++rulelen;
 
@@ -2376,23 +2558,23 @@ yyreduce:
 
 			yyval = mkstate( -yyvsp[0] );
 			}
-#line 2380 "parse.c"
+#line 2562 "parse.c"
     break;
 
-  case 68: /* singleton: '"' string '"'  */
-#line 837 "parse.y"
+  case 96: /* singleton: '"' string '"'  */
+#line 880 "parse.y"
                         { yyval = yyvsp[-1]; }
-#line 2386 "parse.c"
+#line 2568 "parse.c"
     break;
 
-  case 69: /* singleton: '(' re ')'  */
-#line 840 "parse.y"
+  case 97: /* singleton: '(' re ')'  */
+#line 883 "parse.y"
                         { yyval = yyvsp[-1]; }
-#line 2392 "parse.c"
+#line 2574 "parse.c"
     break;
 
-  case 70: /* singleton: CHAR  */
-#line 843 "parse.y"
+  case 98: /* singleton: CHAR  */
+#line 886 "parse.y"
                         {
 			++rulelen;
 
@@ -2405,38 +2587,38 @@ yyreduce:
             else
                 yyval = mkstate( yyvsp[0] );
 			}
-#line 2409 "parse.c"
+#line 2591 "parse.c"
     break;
 
-  case 71: /* fullccl: fullccl CCL_OP_DIFF braceccl  */
-#line 857 "parse.y"
+  case 99: /* fullccl: fullccl CCL_OP_DIFF braceccl  */
+#line 900 "parse.y"
                                        { yyval = ccl_set_diff  (yyvsp[-2], yyvsp[0]); }
-#line 2415 "parse.c"
+#line 2597 "parse.c"
     break;
 
-  case 72: /* fullccl: fullccl CCL_OP_UNION braceccl  */
-#line 858 "parse.y"
+  case 100: /* fullccl: fullccl CCL_OP_UNION braceccl  */
+#line 901 "parse.y"
                                        { yyval = ccl_set_union (yyvsp[-2], yyvsp[0]); }
-#line 2421 "parse.c"
+#line 2603 "parse.c"
     break;
 
-  case 74: /* braceccl: '[' ccl ']'  */
-#line 864 "parse.y"
+  case 102: /* braceccl: '[' ccl ']'  */
+#line 907 "parse.y"
                         { yyval = yyvsp[-1]; }
-#line 2427 "parse.c"
+#line 2609 "parse.c"
     break;
 
-  case 75: /* braceccl: '[' '^' ccl ']'  */
-#line 867 "parse.y"
+  case 103: /* braceccl: '[' '^' ccl ']'  */
+#line 910 "parse.y"
                         {
 			cclnegate( yyvsp[-1] );
 			yyval = yyvsp[-1];
 			}
-#line 2436 "parse.c"
+#line 2618 "parse.c"
     break;
 
-  case 76: /* ccl: ccl CHAR '-' CHAR  */
-#line 874 "parse.y"
+  case 104: /* ccl: ccl CHAR '-' CHAR  */
+#line 917 "parse.y"
                         {
 
 			if (sf_case_ins())
@@ -2495,11 +2677,11 @@ yyreduce:
 
 			yyval = yyvsp[-3];
 			}
-#line 2499 "parse.c"
+#line 2681 "parse.c"
     break;
 
-  case 77: /* ccl: ccl CHAR  */
-#line 934 "parse.y"
+  case 105: /* ccl: ccl CHAR  */
+#line 977 "parse.y"
                         {
 			ccladd( yyvsp[-1], yyvsp[0] );
 			cclsorted = cclsorted && (yyvsp[0] > lastchar);
@@ -2516,193 +2698,193 @@ yyreduce:
 
 			yyval = yyvsp[-1];
 			}
-#line 2520 "parse.c"
+#line 2702 "parse.c"
     break;
 
-  case 78: /* ccl: ccl ccl_expr  */
-#line 952 "parse.y"
+  case 106: /* ccl: ccl ccl_expr  */
+#line 995 "parse.y"
                         {
 			/* Too hard to properly maintain cclsorted. */
 			cclsorted = false;
 			yyval = yyvsp[-1];
 			}
-#line 2530 "parse.c"
+#line 2712 "parse.c"
     break;
 
-  case 79: /* ccl: %empty  */
-#line 959 "parse.y"
+  case 107: /* ccl: %empty  */
+#line 1002 "parse.y"
                         {
 			cclsorted = true;
 			lastchar = 0;
 			currccl = yyval = cclinit();
 			}
-#line 2540 "parse.c"
+#line 2722 "parse.c"
     break;
 
-  case 80: /* ccl_expr: CCE_ALNUM  */
-#line 967 "parse.y"
+  case 108: /* ccl_expr: CCE_ALNUM  */
+#line 1010 "parse.y"
                         { CCL_EXPR(isalnum); }
-#line 2546 "parse.c"
+#line 2728 "parse.c"
     break;
 
-  case 81: /* ccl_expr: CCE_ALPHA  */
-#line 968 "parse.y"
+  case 109: /* ccl_expr: CCE_ALPHA  */
+#line 1011 "parse.y"
                                 { CCL_EXPR(isalpha); }
-#line 2552 "parse.c"
+#line 2734 "parse.c"
     break;
 
-  case 82: /* ccl_expr: CCE_BLANK  */
-#line 969 "parse.y"
+  case 110: /* ccl_expr: CCE_BLANK  */
+#line 1012 "parse.y"
                                 { CCL_EXPR(IS_BLANK); }
-#line 2558 "parse.c"
+#line 2740 "parse.c"
     break;
 
-  case 83: /* ccl_expr: CCE_CNTRL  */
-#line 970 "parse.y"
+  case 111: /* ccl_expr: CCE_CNTRL  */
+#line 1013 "parse.y"
                                 { CCL_EXPR(iscntrl); }
-#line 2564 "parse.c"
+#line 2746 "parse.c"
     break;
 
-  case 84: /* ccl_expr: CCE_DIGIT  */
-#line 971 "parse.y"
+  case 112: /* ccl_expr: CCE_DIGIT  */
+#line 1014 "parse.y"
                                 { CCL_EXPR(isdigit); }
-#line 2570 "parse.c"
+#line 2752 "parse.c"
     break;
 
-  case 85: /* ccl_expr: CCE_GRAPH  */
-#line 972 "parse.y"
+  case 113: /* ccl_expr: CCE_GRAPH  */
+#line 1015 "parse.y"
                                 { CCL_EXPR(isgraph); }
-#line 2576 "parse.c"
+#line 2758 "parse.c"
     break;
 
-  case 86: /* ccl_expr: CCE_LOWER  */
-#line 973 "parse.y"
+  case 114: /* ccl_expr: CCE_LOWER  */
+#line 1016 "parse.y"
                                 { 
                           CCL_EXPR(islower);
                           if (sf_case_ins())
                               CCL_EXPR(isupper);
                         }
-#line 2586 "parse.c"
+#line 2768 "parse.c"
     break;
 
-  case 87: /* ccl_expr: CCE_PRINT  */
-#line 978 "parse.y"
+  case 115: /* ccl_expr: CCE_PRINT  */
+#line 1021 "parse.y"
                                 { CCL_EXPR(isprint); }
-#line 2592 "parse.c"
+#line 2774 "parse.c"
     break;
 
-  case 88: /* ccl_expr: CCE_PUNCT  */
-#line 979 "parse.y"
+  case 116: /* ccl_expr: CCE_PUNCT  */
+#line 1022 "parse.y"
                                 { CCL_EXPR(ispunct); }
-#line 2598 "parse.c"
+#line 2780 "parse.c"
     break;
 
-  case 89: /* ccl_expr: CCE_SPACE  */
-#line 980 "parse.y"
+  case 117: /* ccl_expr: CCE_SPACE  */
+#line 1023 "parse.y"
                                 { CCL_EXPR(isspace); }
-#line 2604 "parse.c"
+#line 2786 "parse.c"
     break;
 
-  case 90: /* ccl_expr: CCE_XDIGIT  */
-#line 981 "parse.y"
+  case 118: /* ccl_expr: CCE_XDIGIT  */
+#line 1024 "parse.y"
                                 { CCL_EXPR(isxdigit); }
-#line 2610 "parse.c"
+#line 2792 "parse.c"
     break;
 
-  case 91: /* ccl_expr: CCE_UPPER  */
-#line 982 "parse.y"
+  case 119: /* ccl_expr: CCE_UPPER  */
+#line 1025 "parse.y"
                                 {
                     CCL_EXPR(isupper);
                     if (sf_case_ins())
                         CCL_EXPR(islower);
 				}
-#line 2620 "parse.c"
+#line 2802 "parse.c"
     break;
 
-  case 92: /* ccl_expr: CCE_NEG_ALNUM  */
-#line 988 "parse.y"
+  case 120: /* ccl_expr: CCE_NEG_ALNUM  */
+#line 1031 "parse.y"
                                 { CCL_NEG_EXPR(isalnum); }
-#line 2626 "parse.c"
+#line 2808 "parse.c"
     break;
 
-  case 93: /* ccl_expr: CCE_NEG_ALPHA  */
-#line 989 "parse.y"
+  case 121: /* ccl_expr: CCE_NEG_ALPHA  */
+#line 1032 "parse.y"
                                         { CCL_NEG_EXPR(isalpha); }
-#line 2632 "parse.c"
+#line 2814 "parse.c"
     break;
 
-  case 94: /* ccl_expr: CCE_NEG_BLANK  */
-#line 990 "parse.y"
+  case 122: /* ccl_expr: CCE_NEG_BLANK  */
+#line 1033 "parse.y"
                                         { CCL_NEG_EXPR(IS_BLANK); }
-#line 2638 "parse.c"
+#line 2820 "parse.c"
     break;
 
-  case 95: /* ccl_expr: CCE_NEG_CNTRL  */
-#line 991 "parse.y"
+  case 123: /* ccl_expr: CCE_NEG_CNTRL  */
+#line 1034 "parse.y"
                                         { CCL_NEG_EXPR(iscntrl); }
-#line 2644 "parse.c"
+#line 2826 "parse.c"
     break;
 
-  case 96: /* ccl_expr: CCE_NEG_DIGIT  */
-#line 992 "parse.y"
+  case 124: /* ccl_expr: CCE_NEG_DIGIT  */
+#line 1035 "parse.y"
                                         { CCL_NEG_EXPR(isdigit); }
-#line 2650 "parse.c"
+#line 2832 "parse.c"
     break;
 
-  case 97: /* ccl_expr: CCE_NEG_GRAPH  */
-#line 993 "parse.y"
+  case 125: /* ccl_expr: CCE_NEG_GRAPH  */
+#line 1036 "parse.y"
                                         { CCL_NEG_EXPR(isgraph); }
-#line 2656 "parse.c"
+#line 2838 "parse.c"
     break;
 
-  case 98: /* ccl_expr: CCE_NEG_PRINT  */
-#line 994 "parse.y"
+  case 126: /* ccl_expr: CCE_NEG_PRINT  */
+#line 1037 "parse.y"
                                         { CCL_NEG_EXPR(isprint); }
-#line 2662 "parse.c"
+#line 2844 "parse.c"
     break;
 
-  case 99: /* ccl_expr: CCE_NEG_PUNCT  */
-#line 995 "parse.y"
+  case 127: /* ccl_expr: CCE_NEG_PUNCT  */
+#line 1038 "parse.y"
                                         { CCL_NEG_EXPR(ispunct); }
-#line 2668 "parse.c"
+#line 2850 "parse.c"
     break;
 
-  case 100: /* ccl_expr: CCE_NEG_SPACE  */
-#line 996 "parse.y"
+  case 128: /* ccl_expr: CCE_NEG_SPACE  */
+#line 1039 "parse.y"
                                         { CCL_NEG_EXPR(isspace); }
-#line 2674 "parse.c"
+#line 2856 "parse.c"
     break;
 
-  case 101: /* ccl_expr: CCE_NEG_XDIGIT  */
-#line 997 "parse.y"
+  case 129: /* ccl_expr: CCE_NEG_XDIGIT  */
+#line 1040 "parse.y"
                                         { CCL_NEG_EXPR(isxdigit); }
-#line 2680 "parse.c"
+#line 2862 "parse.c"
     break;
 
-  case 102: /* ccl_expr: CCE_NEG_LOWER  */
-#line 998 "parse.y"
+  case 130: /* ccl_expr: CCE_NEG_LOWER  */
+#line 1041 "parse.y"
                                         { 
 				if ( sf_case_ins() )
 					lwarn(_("[:^lower:] is ambiguous in a case-insensitive scanner"));
 				else
 					CCL_NEG_EXPR(islower);
 				}
-#line 2691 "parse.c"
+#line 2873 "parse.c"
     break;
 
-  case 103: /* ccl_expr: CCE_NEG_UPPER  */
-#line 1004 "parse.y"
+  case 131: /* ccl_expr: CCE_NEG_UPPER  */
+#line 1047 "parse.y"
                                         {
 				if ( sf_case_ins() )
 					lwarn(_("[:^upper:] is ambiguous in a case-insensitive scanner"));
 				else
 					CCL_NEG_EXPR(isupper);
 				}
-#line 2702 "parse.c"
+#line 2884 "parse.c"
     break;
 
-  case 104: /* string: string CHAR  */
-#line 1013 "parse.y"
+  case 132: /* string: string CHAR  */
+#line 1056 "parse.y"
                         {
 			if ( yyvsp[0] == nlch )
 				rule_has_nl[num_rules] = true;
@@ -2716,17 +2898,17 @@ yyreduce:
 
 			yyval = link_machines( yyvsp[-1], yyval);
 			}
-#line 2720 "parse.c"
+#line 2902 "parse.c"
     break;
 
-  case 105: /* string: %empty  */
-#line 1028 "parse.y"
+  case 133: /* string: %empty  */
+#line 1071 "parse.y"
                         { yyval = mkstate( SYM_EPSILON ); }
-#line 2726 "parse.c"
+#line 2908 "parse.c"
     break;
 
 
-#line 2730 "parse.c"
+#line 2912 "parse.c"
 
       default: break;
     }
@@ -2919,7 +3101,7 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 1031 "parse.y"
+#line 1074 "parse.y"
 
 
 
@@ -2981,6 +3163,42 @@ void format_synerr( const char *msg, const char arg[] )
 
 	(void) snprintf( errmsg, sizeof(errmsg), msg, arg );
 	synerr( errmsg );
+	}
+
+
+/* option_needs_value - report a %option given without its value */
+
+static void option_needs_value( const char *name, int line )
+	{
+	char errmsg[MAXLINE];
+	char option[64];
+
+	(void) snprintf( option, sizeof(option), "%%option %s", name );
+	(void) snprintf( errmsg, sizeof(errmsg),
+		/* TRANSLATORS: %s is a %option directive, such as "%option prefix". */
+			 _("%s needs a value"), option );
+	syntaxerror = true;
+	line_pinpoint( errmsg, line );
+	}
+
+
+/* check_option_range - report a %option number that is out of range */
+
+static void check_option_range( const char *name, int max, int line )
+	{
+	char errmsg[MAXLINE];
+	char option[64];
+
+	if ( nmval >= 1 && nmval <= max )
+		return;
+
+	(void) snprintf( option, sizeof(option), "%%option %s", name );
+	(void) snprintf( errmsg, sizeof(errmsg),
+		/* TRANSLATORS: %s is a %option directive, such as "%option bufsize".
+		   %d is the largest value it accepts. */
+			 _("%s must be from 1 to %d"), option, max );
+	syntaxerror = true;
+	line_pinpoint( errmsg, line );
 	}
 
 

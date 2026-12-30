@@ -89,13 +89,16 @@ m4_define([[M4_HOOK_SET_POSTACTION]], [[m4_define([[M4_HOOK_STATE_CASE_BREAK]], 
 m4_define([[M4_HOOK_FATAL_ERROR]], [[yypanic($1, yyscanner);]])
 m4_define([[M4_HOOK_ECHO]], [[yyecho(yyscanner);]])
 
-m4_define([[yyterminate]], m4_ifdef([[M4_MODE_YYTERMINATE]], [[M4_MODE_YYTERMINATE /* $1 */]], [[return flexEOF /* $1 */]]))
+%# The m4_ifdef is quoted so that m4 looks at M4_MODE_YYTERMINATE where
+%# yyterminate() is used. Flex writes its definition further down, at [0.0].
+m4_define([[yyterminate]], [[m4_ifdef([[M4_MODE_YYTERMINATE]], [[M4_MODE_YYTERMINATE /* $1 */]], [[return flexEOF /* $1 */]])]])
 
 %# Return all but the first "n" matched characters back to the input stream.
-m4_define([[yyless]], [[
+m4_define([[M4_HOOK_YYLESS_OPEN]], [[
 	do {
 		/* Undo effects of setting up yytext. */
-		int yylessMacroArg = ($1);
+		int yylessMacroArg = (]])
+m4_define([[M4_HOOK_YYLESS_CLOSE]], [[);
 		m4_ifdef([[M4_MODE_YYLINENO]], [[yyLessLineno(yylessMacroArg, yyscanner);]])
 		*yyscanner->yyHoldPtr = yyscanner->yyHoldChar;
 		YY_RESTORE_YY_MORE_OFFSET
@@ -108,6 +111,7 @@ m4_define([[yyless]], [[
 			yyscanner->yyBufferStack[yyscanner->yyBufferStackTop]->yyatbolBeforeMatch;
 	} while (0)
 ]])
+m4_define([[yyless]], [[M4_HOOK_YYLESS_OPEN[[$1]]M4_HOOK_YYLESS_CLOSE]])
 
 %# Can't be a function given the context-arg treatment due to the goto.
 m4_define([[M4_HOOK_REJECT]], [[{
@@ -143,6 +147,7 @@ m4_ifdef([[M4_YY_ALWAYS_INTERACTIVE]], ,
 #include <string.h>
 #include <errno.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <unistd.h>	/* required for isatty() */
@@ -596,15 +601,17 @@ static void yyensure_buffer_stack (FlexLexer *yyscanner)
 	if (yyscanner->yyBufferStackTop >= (yyscanner->yyBufferStackMax) - 1) {
 		/* Increase the buffer to prepare for a possible push. */
 		size_t grow_size = 8 /* arbitrary grow size */;
+		struct yy_buffer_state **newStack;
 
 		numToAlloc = yyscanner->yyBufferStackMax + grow_size;
-		yyscanner->yyBufferStack = (struct yy_buffer_state**)yyrealloc
+		newStack = (struct yy_buffer_state**)yyrealloc
 								(yyscanner->yyBufferStack,
 								 numToAlloc * sizeof(struct yy_buffer_state*),
 								yyscanner);
-		if (yyscanner->yyBufferStack == NULL) {
+		if (newStack == NULL) {
 			yypanic("out of dynamic memory in yyensure_buffer_stack()", yyscanner);
 		}
+		yyscanner->yyBufferStack = newStack;
 		/* zero only the new slots.*/
 		memset(yyscanner->yyBufferStack + yyscanner->yyBufferStackMax, 0, grow_size * sizeof(struct yy_buffer_state*));
 		yyscanner->yyBufferStackMax = numToAlloc;
@@ -618,6 +625,22 @@ static void yyensure_buffer_stack (FlexLexer *yyscanner)
 static void yy_init_buffer(yybuffer  b, FILE * file, FlexLexer *yyscanner)
 {
 	int oerrno = errno;
+
+	/* A buffer that the scanner made from a string holds only that
+	 * string. It is now to be filled from a file, so give it the
+	 * room a file buffer has. A scanner that uses yyreject() cannot
+	 * make it larger later.
+	 */
+	if (file != NULL && b->yyIsOurBuffer && !b->yyFillBuffer
+	    && b->yyInputBufSize < flexInputBufferSize) {
+		char *newBuf = (char *) yyrealloc((void *) b->yyChBuf,
+			(size_t) (flexInputBufferSize + 2), yyscanner);
+		if (newBuf == NULL) {
+			yypanic("out of dynamic memory in yy_init_buffer()", yyscanner);
+		}
+		b->yyChBuf = newBuf;
+		b->yyInputBufSize = flexInputBufferSize;
+	}
 
 	yy_flush_buffer(b, yyscanner);
 
@@ -663,6 +686,12 @@ yybuffer yy_create_buffer(FILE *file, int  size, FlexLexer *yyscanner)
 {
 	yybuffer b;
 
+	/* A buffer holds at least one character, and yyChBuf is two
+	 * longer than it, so refuse a size that cannot be one.
+	 */
+	if (size < 1 || size > INT_MAX - 2) {
+		yypanic("bad buffer size in yy_create_buffer()", yyscanner);
+	}
 	b = (yybuffer) yyalloc(sizeof(struct yy_buffer_state), yyscanner);
 	if ( b == NULL) {
 		yypanic("out of dynamic memory in yy_create_buffer()", yyscanner);
@@ -677,6 +706,7 @@ yybuffer yy_create_buffer(FILE *file, int  size, FlexLexer *yyscanner)
 		yypanic("out of dynamic memory in yy_create_buffer()", yyscanner);
 	}
 	b->yyIsOurBuffer = true;
+	b->yyFillBuffer = true;	/* not a string's buffer */
 
 	yy_init_buffer(b, file, yyscanner);
 
@@ -739,8 +769,13 @@ void yypush_buffer_state(yybuffer new_buffer, FlexLexer *yyscanner)
 m4_ifdef( [[M4_MODE_USES_REJECT]], [[
 	/* Ensure the reject state buffer is large enough.
 	 */
-	if ( yyscanner->yyStateBufMax < (yy_current_buffer(yyscanner)->yyInputBufSize + YY_STATE_BUF_EXTRA_SPACE) ) {
-		newSize = yy_current_buffer(yyscanner)->yyInputBufSize + YY_STATE_BUF_EXTRA_SPACE;
+	newSize = (size_t) yy_current_buffer(yyscanner)->yyInputBufSize;
+	if ( newSize > (size_t) -1 / sizeof(yyStateType) -
+	     YY_STATE_BUF_EXTRA_SPACE ) {
+		yypanic( "reject state buffer too large", yyscanner );
+	}
+	newSize += YY_STATE_BUF_EXTRA_SPACE;
+	if ( yyscanner->yyStateBufMax < newSize ) {
 		newStateBuf = (yyStateType *)yyrealloc( yyscanner->yyStateBuf, (newSize * sizeof(yyStateType)), yyscanner );
 
 		if ( newStateBuf == NULL ) {
@@ -801,8 +836,13 @@ void yyrestart(FILE * input_file, FlexLexer *yyscanner)
 m4_ifdef( [[M4_MODE_USES_REJECT]], [[
 	/* Ensure the reject state buffer is large enough.
 	 */
-	if ( yyscanner->yyStateBufMax < (yy_current_buffer(yyscanner)->yyInputBufSize + YY_STATE_BUF_EXTRA_SPACE) ) {
-		newSize = yy_current_buffer(yyscanner)->yyInputBufSize + YY_STATE_BUF_EXTRA_SPACE;
+	newSize = (size_t) yy_current_buffer(yyscanner)->yyInputBufSize;
+	if ( newSize > (size_t) -1 / sizeof(yyStateType) -
+	     YY_STATE_BUF_EXTRA_SPACE ) {
+		yypanic( "reject state buffer too large", yyscanner );
+	}
+	newSize += YY_STATE_BUF_EXTRA_SPACE;
+	if ( yyscanner->yyStateBufMax < newSize ) {
 		newStateBuf = (yyStateType *)yyrealloc( yyscanner->yyStateBuf, (newSize * sizeof(yyStateType)), yyscanner );
 
 		if ( newStateBuf == NULL ) {
@@ -1034,25 +1074,33 @@ m4_ifdef([[M4_MODE_USES_REJECT]],
 			int yyCBufP_offset =
 				(int) (yyscanner->yyCBufP - b->yyChBuf);
 
-			if (b->yyIsOurBuffer) {
-				int newSize = b->yyInputBufSize * 2;
+			int newSize;
+			char *newBuf;
 
-				if (newSize <= 0) {
-					b->yyInputBufSize += b->yyInputBufSize / 8;
-				} else {
-					b->yyInputBufSize *= 2;
-				}
-				b->yyChBuf = (char *)
-					/* Include room in for 2 EOB chars. */
-					yyrealloc((void *) b->yyChBuf,
-							 (size_t) (b->yyInputBufSize + 2), yyscanner);
-			} else {
-				/* Can't grow it, we don't own it. */
-				b->yyChBuf = NULL;
-			}
-			if (b->yyChBuf == NULL) {
+			/* Can't grow it: we don't own it, or it is already
+			 * as large as a buffer can be. The buffer is left
+			 * as it is, so that it can still be freed.
+			 */
+			if (! b->yyIsOurBuffer || b->yyInputBufSize >= INT_MAX - 2) {
 				yypanic("fatal error - scanner input buffer overflow", yyscanner);
 			}
+			/* Double the buffer, or take the rest of the largest
+			 * size yyChBuf can be asked for, so that no size is
+			 * computed that an int cannot hold.
+			 */
+			if (b->yyInputBufSize <= (INT_MAX - 2) / 2) {
+				newSize = b->yyInputBufSize * 2;
+			} else {
+				newSize = INT_MAX - 2;
+			}
+			/* Include room for 2 EOB chars. */
+			newBuf = (char *) yyrealloc((void *) b->yyChBuf,
+				(size_t) (newSize + 2), yyscanner);
+			if (newBuf == NULL) {
+				yypanic("fatal error - scanner input buffer overflow", yyscanner);
+			}
+			b->yyChBuf = newBuf;
+			b->yyInputBufSize = newSize;
 			yyscanner->yyCBufP = &b->yyChBuf[yyCBufP_offset];
 
 			numToRead = yyscanner->yyBufferStack[yyscanner->yyBufferStackTop]->yyInputBufSize -
@@ -1083,12 +1131,19 @@ m4_ifdef([[M4_MODE_USES_REJECT]],
 	}
 	if ((yyscanner->yyNChars + numberToMove) > yyscanner->yyBufferStack[yyscanner->yyBufferStackTop]->yyInputBufSize) {
 		/* Extend the array by 50%, plus the number we really need. */
-		int newSize = yyscanner->yyNChars + numberToMove + (yyscanner->yyNChars >> 1) + 2;
-		yyscanner->yyBufferStack[yyscanner->yyBufferStackTop]->yyChBuf = (char *) yyrealloc(
-			(void *) yyscanner->yyBufferStack[yyscanner->yyBufferStackTop]->yyChBuf, (size_t) newSize, yyscanner);
-		if (yyscanner->yyBufferStack[yyscanner->yyBufferStackTop]->yyChBuf == NULL) {
+		size_t newSize = (size_t) yyscanner->yyNChars + (size_t) numberToMove +
+			(size_t) (yyscanner->yyNChars >> 1) + 2;
+		char *newBuf;
+
+		if (newSize > (size_t) INT_MAX) {
+			yypanic("input buffer overflow in yy_get_next_buffer()", yyscanner);
+		}
+		newBuf = (char *) yyrealloc(
+			(void *) yyscanner->yyBufferStack[yyscanner->yyBufferStackTop]->yyChBuf, newSize, yyscanner);
+		if (newBuf == NULL) {
 			yypanic("out of dynamic memory in yy_get_next_buffer()", yyscanner);
 		}
+		yyscanner->yyBufferStack[yyscanner->yyBufferStackTop]->yyChBuf = newBuf;
 		/* "- 2" to take care of EOB's */
 		yyscanner->yyBufferStack[yyscanner->yyBufferStackTop]->yyInputBufSize = (int) (newSize - 2);
 	}
@@ -1101,6 +1156,10 @@ m4_ifdef([[M4_MODE_USES_REJECT]],
 
 	return retVal;
 }
+
+m4_ifdef([[M4_MODE_NO_YYWRAP]],, [[
+extern int yywrap (FlexLexer *yyscanner);
+]])
 
 int yyinput(FlexLexer *yyscanner)
 {
@@ -1199,10 +1258,6 @@ m4_ifdef([[M4_MODE_YYLINENO]], [[
 /* Macros after this point can all be overridden by user definitions in
  * section 1.
  */
-
-m4_ifdef([[M4_MODE_NO_YYWRAP]],, [[
-extern int yywrap (FlexLexer *yyscanner);
-]])
 
 m4_ifdef([[M4_YY_STACK_USED]],
 [[
@@ -1526,8 +1581,13 @@ void yy_switch_to_buffer(yybuffer newBuffer, FlexLexer *yyscanner)
 m4_ifdef( [[M4_MODE_USES_REJECT]], [[
 	/* Ensure the reject state buffer is large enough.
 	 */
-	if ( yyscanner->yyStateBufMax < (yy_current_buffer(yyscanner)->yyInputBufSize + YY_STATE_BUF_EXTRA_SPACE) ) {
-		newSize = yy_current_buffer(yyscanner)->yyInputBufSize + YY_STATE_BUF_EXTRA_SPACE;
+	newSize = (size_t) yy_current_buffer(yyscanner)->yyInputBufSize;
+	if ( newSize > (size_t) -1 / sizeof(yyStateType) -
+	     YY_STATE_BUF_EXTRA_SPACE ) {
+		yypanic( "reject state buffer too large", yyscanner );
+	}
+	newSize += YY_STATE_BUF_EXTRA_SPACE;
+	if ( yyscanner->yyStateBufMax < newSize ) {
 		newStateBuf = (yyStateType *)yyrealloc( yyscanner->yyStateBuf, (newSize * sizeof(yyStateType)), yyscanner );
 
 		if ( newStateBuf == NULL ) {
@@ -1561,10 +1621,10 @@ yybuffer yy_scan_buffer(char *base, size_t size, FlexLexer *yyscanner)
 {
 	yybuffer b;
 
-	if (size < 2 ||
+	if (size < 2 || size > (size_t) INT_MAX ||
 	     base[size-2] != flexBufferSentinel ||
 	     base[size-1] != flexBufferSentinel) {
-		/* They forgot to leave room for the EOB's. */
+		/* The size must fit in an int and include both EOB characters. */
 		return NULL;
 	}
 	b = (yybuffer) yyalloc(sizeof(struct yy_buffer_state), yyscanner);
@@ -1606,6 +1666,9 @@ yybuffer yy_scan_bytes(const char * yybytes, int  _yybytes_len, FlexLexer *yysca
 	if (_yybytes_len < 0) {
 		yypanic("negative length in yy_scan_bytes()", yyscanner);
 	}
+	if (_yybytes_len > INT_MAX - 2) {
+		yypanic("length too large in yy_scan_bytes()", yyscanner);
+	}
 	/* Get memory for full buffer, including space for trailing EOB's. */
 	n = (size_t) _yybytes_len + 2;
 	buf = (char *) yyalloc(n, yyscanner);
@@ -1644,7 +1707,7 @@ yybuffer yy_scan_string(const char * yystr, FlexLexer *yyscanner)
 {
 	size_t len = strlen(yystr);
 
-	if ((size_t) (int) len != len) {
+	if (len > (size_t) (INT_MAX - 2)) {
 		yypanic("string too long for yy_scan_string()", yyscanner);
 	}
 	return yy_scan_bytes(yystr, (int) len, yyscanner);
@@ -1657,20 +1720,25 @@ static void yy_push_state(int newState, FlexLexer *yyscanner)
 {
 	if (yyscanner->yyStartStackOffset >= yyscanner->yyStartStackDepth) {
 		size_t newSize;
+		int *newStack;
+		/* The depth is recorded only once the stack has it, so
+		 * that a failure leaves the stack as it was.
+		 */
+		int newDepth = yyscanner->yyStartStackDepth + YY_START_STACK_INCR;
 
-		yyscanner->yyStartStackDepth += YY_START_STACK_INCR;
-		newSize = (size_t) yyscanner->yyStartStackDepth * sizeof(int);
+		newSize = (size_t) newDepth * sizeof( int );
 
 		if (yyscanner->yyStartStack == NULL) {
-			yyscanner->yyStartStack = (int *) yyalloc(newSize, yyscanner);
-
+			newStack = (int *) yyalloc( newSize, yyscanner );
 		} else {
-			yyscanner->yyStartStack = (int *) yyrealloc(
-					(void *) yyscanner->yyStartStack, newSize, yyscanner);
+			newStack = (int *) yyrealloc(
+					(void *) yyscanner->yyStartStack, newSize, yyscanner );
 		}
-		if (yyscanner->yyStartStack == NULL) {
+		if (newStack == NULL) {
 			yypanic("out of memory expanding start-condition stack", yyscanner);
 		}
+		yyscanner->yyStartStack = newStack;
+		yyscanner->yyStartStackDepth = newDepth;
 	}
 	yyscanner->yyStartStack[yyscanner->yyStartStackOffset++] = yystart(yyscanner);
 
@@ -1958,11 +2026,17 @@ m4_ifdef([[M4_MODE_USES_REJECT]],
 		 * If the reject buffer already exists, keep using it.
 		 */
 		if (yyscanner->yyStateBuf  == NULL) {
-			yyscanner->yyStateBuf = (yyStateType *)yyalloc((yy_current_buffer(yyscanner)->yyInputBufSize + YY_STATE_BUF_EXTRA_SPACE) * sizeof(yyStateType), yyscanner);
+			size_t newSize = (size_t) yy_current_buffer(yyscanner)->yyInputBufSize;
+			if ( newSize > (size_t) -1 / sizeof(yyStateType) -
+			     YY_STATE_BUF_EXTRA_SPACE ) {
+				yypanic( "reject state buffer too large", yyscanner );
+			}
+			newSize += YY_STATE_BUF_EXTRA_SPACE;
+			yyscanner->yyStateBuf = (yyStateType *)yyalloc(newSize * sizeof(yyStateType), yyscanner);
 			if ( yyscanner->yyStateBuf == NULL ) {
 				yypanic( "out of dynamic memory in yylex()", yyscanner );
 			}
-			yyscanner->yyStateBufMax = (yy_current_buffer(yyscanner)->yyInputBufSize + YY_STATE_BUF_EXTRA_SPACE);
+			yyscanner->yyStateBufMax = newSize;
 		}
 ]])
 

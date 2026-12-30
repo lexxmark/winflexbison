@@ -32,6 +32,8 @@
 /*  IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED */
 /*  WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR */
 /*  PURPOSE. */
+#include <errno.h>
+
 #include "flexdef.h"
 #include "tables.h"
 
@@ -271,12 +273,68 @@ void lerr_fatal (const char *msg, ...)
 }
 
 
+/* escape_filename - copy a file name, escaped for a C string literal
+ *
+ * A file name may hold any byte but NUL, while a C string literal may
+ * hold neither a '"' nor a '\' nor a newline.  Every file name that ends
+ * up between the quotes of a generated '#line' directive comes through
+ * here, so that the directive stays a single string literal whatever the
+ * name is.  The copy is truncated to fit and never cut inside an escape.
+ */
+void escape_filename (char *dst, size_t dstsz, const char *src)
+{
+	char   *d = dst;
+	char   *dend;
+
+	if (dstsz == 0)
+		return;
+
+	dend = dst + dstsz - 1;
+
+	for (; *src != '\0'; ++src) {
+		const char *esc;
+
+		switch (*src) {
+		case '\\':
+			esc = "\\\\";
+			break;
+		case '"':
+			esc = "\\\"";
+			break;
+		case '\n':
+			esc = "\\n";
+			break;
+		case '\r':
+			esc = "\\r";
+			break;
+		default:
+			esc = NULL;
+			break;
+		}
+
+		if (esc != NULL) {
+			if (dend - d < 2)
+				break;
+			*d++ = esc[0];
+			*d++ = esc[1];
+		}
+		else {
+			if (dend - d < 1)
+				break;
+			*d++ = *src;
+		}
+	}
+
+	*d = '\0';
+}
+
+
 /* line_directive_out - spit out a "#line" statement or equivalent */
 void line_directive_out (FILE *output_file, char *path, int linenum)
 {
 	char	*trace_fmt = "m4_ifdef([[M4_HOOK_TRACE_LINE_FORMAT]], [[M4_HOOK_TRACE_LINE_FORMAT([[%d]], [[%s]])]])";
 	char    directive[MAXLINE*2], filename[MAXLINE];
-	char   *s1, *s2, *s3;
+	char   *s1;
 
 	if (!ctrl.gen_line_dirs)
 		return;
@@ -285,19 +343,8 @@ void line_directive_out (FILE *output_file, char *path, int linenum)
 
 	if ((path != NULL) && !s1)
 		s1 = "<stdin>";
-    
-	s2 = filename;
-	s3 = &filename[sizeof (filename) - 2];
 
-	while (s2 < s3 && *s1) {
-		if (*s1 == '\\' || *s1 == '"')
-			/* Escape the '\' or '"' */
-			*s2++ = '\\';
-
-		*s2++ = *s1++;
-	}
-
-	*s2 = '\0';
+	escape_filename (filename, sizeof (filename), s1);
 
 	if (path != NULL)
 		snprintf (directive, sizeof(directive), trace_fmt, linenum, filename);
@@ -399,11 +446,12 @@ void mkdata (int value)
 
 int myctoi (const char *array)
 {
-	int     val = 0;
+	long    val;
 
-	(void) sscanf (array, "%d", &val);
-
-	return val;
+	errno = 0;
+	val = strtol (array, NULL, 10);
+	/* -1 stands for a number too large for an int. */
+	return errno == ERANGE || val > INT_MAX ? -1 : (int) val;
 }
 
 
